@@ -2,9 +2,9 @@
 Final evaluation on the provided test set.
 
 Refit the chosen configuration on all training sequences (models that need
-early stopping keep `final_fit_val_fraction` of sequences aside), then score
-the last row of each test prefix. Test labels are only used for scoring —
-never for training, tuning or model selection.
+early stopping keep `early_stopping_fraction` of them aside), predict the
+last row of each *unlabelled* test prefix, and only then read the label file
+to score. Test labels are never used for training, tuning or model selection.
 """
 
 import logging
@@ -14,9 +14,7 @@ import joblib
 import pandas as pd
 
 from configs.config import Config
-from data_loading import holdout_split
-from modeling import model_class
-from training.pipeline import eval_samples, fit_pipeline, prepare_test, prepare_train, train_samples
+from training.pipeline import fit_on_sequences, labels_for_test_prefixes, prepare_test, prepare_train
 from training.reporting import run_header, save_run
 from utils.metrics import compute_metrics
 
@@ -27,21 +25,15 @@ class Evaluator:
     def __init__(self, config: Config):
         self.config = config
 
-    def _fit_on_all_train(self, prepared):
-        cfg = self.config
-        all_ids = prepared.sequence_ids(cfg.columns.sequence_id)
-        if model_class(cfg.models.model_type).uses_validation:
-            fit_ids, stop_ids = holdout_split(all_ids, cfg.training.final_fit_val_fraction, cfg.validation.seed)
-            return fit_pipeline(cfg, prepared, train_samples(prepared, cfg, fit_ids), eval_samples(prepared, cfg, stop_ids))
-        return fit_pipeline(cfg, prepared, train_samples(prepared, cfg, all_ids))
-
     def run(self) -> Dict[str, Any]:
         cfg = self.config
         prepared = prepare_train(cfg)
-        fitted = self._fit_on_all_train(prepared)
+        fitted = fit_on_sequences(cfg, prepared, prepared.sequence_ids(cfg.columns.sequence_id))
         test = prepare_test(cfg, prepared.vocab)
         proba = fitted.predict_proba(test)
-        result = {**run_header(cfg, "test"), "test": compute_metrics(test.y, proba)}
+
+        y_true = labels_for_test_prefixes(cfg, prepared.vocab, test.sequence_ids)
+        result = {**run_header(cfg, "test"), "test": compute_metrics(y_true, proba)}
         logger.info("Test log loss %.4f", result["test"]["log_loss"])
         save_run(cfg, result)
 

@@ -6,6 +6,16 @@ nn.Module whose forward takes the batch dict from `SequenceInput.batch`
 (as tensors) and returns logits of shape (batch, n_classes). This base class
 owns batching, AdamW, gradient clipping, early stopping on validation log
 loss, device placement and seeding.
+
+Batch tensors seen by `forward` (B = batch, W = params["window"]):
+  events (B, W) int64      vocab id + 1, 0 = padding (use padding_idx=0)
+  cats (B, W, n_cat) int64 category id + 2, 0 = padding, 1 = unseen
+  nums (B, W, n_num) float32, standardised, NaN -> 0
+  num_missing (B, W, n_num) bool  -> cast with .float() before concatenating
+  log_dt (B, W) float32    log1p gap to the previous event
+  mask (B, W) bool         True = real event; nn.MultiheadAttention's
+                           key_padding_mask expects the inverse (~mask)
+The last position (index -1) is always the cutoff row.
 """
 
 import copy
@@ -97,12 +107,18 @@ class TorchSequenceModel(BaseModel):
         )
         self.net_, self.device_ = net, device
         rng = np.random.default_rng(seed)
+        if val is None:
+            logger.warning("No early-stopping set: training all %d epochs", int(self._hp("max_epochs")))
         best, best_state, bad_epochs, history = np.inf, None, 0, []
         for epoch in range(int(self._hp("max_epochs"))):
             train_loss = self._train_epoch(net, optimizer, train, rng, device)
-            val_loss = log_loss(val.y, self._predict(val)) if val is not None else train_loss
+            if not np.isfinite(train_loss):
+                raise RuntimeError(f"Training diverged at epoch {epoch + 1} (loss={train_loss}); lower lr")
+            val_loss = log_loss(val.y, self._predict(val)) if val is not None else float("nan")
             history.append({"epoch": epoch + 1, "train_loss": train_loss, "val_log_loss": val_loss})
             logger.info("epoch %d train_loss=%.4f val_log_loss=%.4f", epoch + 1, train_loss, val_loss)
+            if val is None:
+                continue
             if val_loss < best - 1e-4:
                 best, best_state, bad_epochs = val_loss, copy.deepcopy(net.state_dict()), 0
             else:
@@ -129,3 +145,13 @@ class TorchSequenceModel(BaseModel):
     def predict_proba(self, data) -> np.ndarray:
         self._check_fitted()
         return self._predict(data)
+
+    def __getstate__(self) -> Dict[str, Any]:
+        """Pickle (joblib.dump) a CPU copy so artefacts load on any machine."""
+        state = self.__dict__.copy()
+        if state.get("net_") is not None:
+            import torch
+
+            state["net_"] = copy.deepcopy(self.net_).to("cpu")
+            state["device_"] = torch.device("cpu")
+        return state

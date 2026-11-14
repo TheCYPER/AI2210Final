@@ -13,7 +13,7 @@ import numpy as np
 from analysis.error_analyzer import run_error_analysis
 from configs.config import Config
 from data_loading import kfold_splits
-from training.pipeline import eval_samples, fit_pipeline, prepare_train, train_samples
+from training.pipeline import eval_samples, fit_on_sequences, prepare_train
 from training.reporting import run_header, save_run
 from utils.metrics import compute_metrics
 
@@ -33,9 +33,8 @@ class CrossValidator:
         fold_metrics: List[Dict[str, Any]] = []
         oof_rows, oof_y, oof_proba = [], [], []
         for i, (train_ids, val_ids) in enumerate(folds):
-            train = train_samples(prepared, cfg, train_ids)
             val = eval_samples(prepared, cfg, val_ids)
-            fitted = fit_pipeline(cfg, prepared, train, val)
+            fitted = fit_on_sequences(cfg, prepared, train_ids)
             proba = fitted.predict_proba(val)
             metrics = compute_metrics(val.y, proba)
             fold_metrics.append(metrics)

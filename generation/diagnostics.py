@@ -9,7 +9,7 @@ Covers the three required aspects of the project brief:
 """
 
 from collections import Counter
-from typing import Dict, Iterable, List, Sequence, Tuple
+from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
 from scipy import sparse
@@ -108,19 +108,26 @@ def summarize(
     n_classes: int,
     ngram_orders: Sequence[int] = (2, 3),
     nn_ngram: int = 4,
+    jsd_rows: Optional[int] = None,
+    seed: int = 0,
 ) -> Dict[str, float]:
     """All diagnostics for one set of continuations against real ones.
 
     real: (n, H) held-out continuations; generated: (n, S, H) samples;
     reference: (m, H) training windows used for the memorization check.
+    jsd_rows: JSD is biased upward for small samples, so when two summaries
+    are compared, score both on the same number of generated rows.
     """
     flat = generated.reshape(-1, generated.shape[-1])
+    jsd_set = flat
+    if jsd_rows is not None and jsd_rows < len(flat):
+        jsd_set = flat[np.random.default_rng(seed).choice(len(flat), size=jsd_rows, replace=False)]
     # distinct-n shrinks as the corpus grows, so compare equal-size sets:
     # one continuation per prefix, as many prefixes as there are real rows.
     size_matched = generated[: len(real), 0, :]
-    out: Dict[str, float] = {"marginal_jsd": marginal_jsd(real, flat, n_classes)}
+    out: Dict[str, float] = {"marginal_jsd": marginal_jsd(real, jsd_set, n_classes)}
     for n in ngram_orders:
-        out[f"{n}gram_jsd"] = ngram_jsd(real, flat, n)
+        out[f"{n}gram_jsd"] = ngram_jsd(real, jsd_set, n)
         out[f"distinct_{n}"] = distinct_n(size_matched, n)
     out["duplicate_rate"] = duplicate_rate(generated)
     out[f"nn_{nn_ngram}gram_jaccard"] = nearest_neighbour_jaccard(flat, reference, nn_ngram)

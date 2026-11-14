@@ -61,7 +61,7 @@ outputs/                   run artefacts, git-ignored
 - **One function per feature group** in `feature_engineering/row_features.py`,
   registered in `FEATURE_GROUPS`. Example: `event_lags`, `time_gaps`.
 - **Run modes are thin orchestrators** that only call `training/pipeline.py`
-  helpers (`prepare_train`, `train_samples`, `eval_samples`, `fit_pipeline`).
+  helpers (`prepare_train`, `eval_samples`, `fit_on_sequences`, `prepare_test`).
   Example: `training/trainer.py` is ~60 lines.
 - Heavy optional deps (torch) are imported inside functions or import-guarded
   in the registry, so the classical path never needs them.

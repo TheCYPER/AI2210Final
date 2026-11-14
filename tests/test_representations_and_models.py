@@ -20,7 +20,7 @@ def data(events):
     train_ids, val_ids = holdout_split(frame["sequence_id"].unique(), 0.25, seed=0)
     train = make_next_event_samples(frame, vocab, COLS, sequence_ids=train_ids)
     val = make_next_event_samples(frame, vocab, COLS, sequence_ids=val_ids)
-    rep_ctx = RepresentationContext(spec, COLS, vocab, SequenceConfig(window=8))
+    rep_ctx = RepresentationContext(spec, COLS, vocab, SequenceConfig())
     return vocab, rep_ctx, train, val
 
 

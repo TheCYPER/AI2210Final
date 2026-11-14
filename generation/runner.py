@@ -19,7 +19,7 @@ from data_loading.samples import POS_COL
 from generation.diagnostics import summarize
 from generation.rollout import sample_continuations
 from modeling import model_class
-from training.pipeline import PreparedData, fit_pipeline, prepare_train, train_samples
+from training.pipeline import PreparedData, fit_on_sequences, prepare_train
 from training.reporting import run_header, save_run
 from utils.io import save_json
 
@@ -27,7 +27,6 @@ logger = logging.getLogger("generation.runner")
 
 
 def _event_arrays(prepared: PreparedData, config: Config, sequence_ids) -> List[np.ndarray]:
-    cols = config.columns
     """Event-id array of every listed sequence, in frame order."""
     cols = config.columns
     frame = prepared.frame[prepared.frame[cols.sequence_id].isin(set(sequence_ids))]
@@ -86,7 +85,7 @@ def run_generation(config: Config) -> Dict[str, Any]:
     train_ids, val_ids = holdout_split(
         prepared.sequence_ids(cfg.columns.sequence_id), cfg.validation.holdout_fraction, cfg.validation.seed
     )
-    fitted = fit_pipeline(cfg, prepared, train_samples(prepared, cfg, train_ids))
+    fitted = fit_on_sequences(cfg, prepared, train_ids)
 
     prefixes, truth, other_real = _prefixes_and_truth(
         _event_arrays(prepared, cfg, val_ids), gen.prefix_len, gen.horizon, gen.n_prefixes, rng
@@ -95,17 +94,21 @@ def run_generation(config: Config) -> Dict[str, Any]:
     generated = sample_continuations(
         fitted.model, prefixes, gen.samples_per_prefix, gen.horizon, rng, gen.temperature, gen.top_k
     )
-    n_classes = prepared.vocab.size
-    kwargs = dict(n_classes=n_classes, ngram_orders=gen.ngram_orders, nn_ngram=gen.nn_ngram)
+    # Score generated and floor on the same number of rows (JSD is size-biased).
+    jsd_rows = min(len(other_real), generated.shape[0] * generated.shape[1])
+    kwargs = dict(
+        n_classes=prepared.vocab.size, ngram_orders=gen.ngram_orders, nn_ngram=gen.nn_ngram,
+        jsd_rows=jsd_rows, seed=gen.seed,
+    )
     result = {
         **run_header(cfg, "generate"),
         "settings": {"prefix_len": gen.prefix_len, "horizon": gen.horizon, "n_prefixes": len(prefixes),
                      "samples_per_prefix": gen.samples_per_prefix, "temperature": gen.temperature, "top_k": gen.top_k,
-                     "n_other_real": len(other_real)},
+                     "jsd_rows": jsd_rows},
         "generated_vs_real": summarize(truth, generated, reference, **kwargs),
         # Two independent sets of real continuations: the best a generator can hope for.
         # duplicate_rate is not meaningful here (one continuation per sequence).
-        "real_vs_real_floor": summarize(truth, other_real[:, None, :], reference, **kwargs),
+        "real_vs_real_floor": summarize(truth, other_real[:jsd_rows, None, :], reference, **kwargs),
     }
     out_dir = Path(cfg.paths.generation_dir) / gen.model_type
     out_dir.mkdir(parents=True, exist_ok=True)

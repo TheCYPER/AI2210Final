@@ -58,6 +58,11 @@ run to [`experiments.md`](experiments.md), the results table used in the report.
 - Feature groups are **causal** (only rows ≤ t of the same sequence), so the
   features of a test prefix's last row equal those of the same row inside a
   full sequence (`tests/test_row_features.py` checks every group).
+- Models that early-stop carve their stopping set out of the *training*
+  sequences (`TrainingConfig.early_stopping_fraction`), so reported
+  validation scores are never the ones used to pick the epoch.
+- Test prefixes are predicted unlabelled; the label file is read only
+  afterwards, for scoring (`training/evaluator.py`).
 
 ## Current results
 

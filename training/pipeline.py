@@ -16,6 +16,7 @@ from data_loading import (
     EventVocab,
     SampleSet,
     annotate_positions,
+    holdout_split,
     load_test,
     load_test_labels,
     load_train,
@@ -23,7 +24,7 @@ from data_loading import (
     make_next_event_samples,
 )
 from feature_engineering import FeatureContext, FeatureSpec, build_row_features
-from modeling import BaseModel, model_factory
+from modeling import BaseModel, model_class, model_factory
 from representations import RepresentationContext, build_representation
 from utils.metrics import normalize_proba
 
@@ -64,11 +65,23 @@ def prepare_train(config: Config) -> PreparedData:
 
 
 def prepare_test(config: Config, vocab: EventVocab) -> SampleSet:
-    """Last observed row of every test prefix, labelled from the label file."""
+    """Last observed row of every test prefix — deliberately *unlabelled*.
+
+    Test labels are read only by `labels_for_test_prefixes` at scoring time, so no
+    model or representation can ever see them.
+    """
     raw = load_test(config.paths, config.columns)
     frame, _ = _featurize(raw, config, vocab)
-    labels = load_test_labels(config.paths, config.columns)
-    return make_last_row_samples(frame, vocab, config.columns, labels)
+    return make_last_row_samples(frame, vocab, config.columns)
+
+
+def labels_for_test_prefixes(config: Config, vocab: EventVocab, sequence_ids: np.ndarray) -> np.ndarray:
+    """True next-event ids aligned to `sequence_ids` (scoring only)."""
+    cols = config.columns
+    labels = load_test_labels(config.paths, cols).set_index(cols.sequence_id)[cols.test_label]
+    if set(labels.index) != set(sequence_ids):
+        raise ValueError("Test label file and test prefixes cover different sequence_ids")
+    return vocab.encode(labels.loc[sequence_ids].to_numpy())
 
 
 def train_samples(prepared: PreparedData, config: Config, sequence_ids: Iterable) -> SampleSet:
@@ -104,16 +117,34 @@ def fit_pipeline(
     config: Config,
     prepared: PreparedData,
     train: SampleSet,
-    val: Optional[SampleSet] = None,
+    early_stop: Optional[SampleSet] = None,
 ) -> FittedPipeline:
-    """Fit representation + model on `train`; `val` only feeds early stopping."""
+    """Fit representation + model on `train`; `early_stop` only feeds early stopping."""
     model = model_factory(config, prepared.vocab.size)
     ctx = RepresentationContext(prepared.spec, config.columns, prepared.vocab, config.sequence)
     representation = build_representation(model.input_kind, ctx).fit(train)
     train_input = representation.transform(train)
-    val_input = representation.transform(val) if (val is not None and model.uses_validation) else None
+    stop_input = (
+        representation.transform(early_stop) if (early_stop is not None and model.uses_validation) else None
+    )
     logger.info(
         "Fitting %s on %d samples (%s input)", config.models.model_type, len(train), model.input_kind
     )
-    model.fit(train_input, val_input)
+    model.fit(train_input, stop_input)
     return FittedPipeline(representation=representation, model=model)
+
+
+def fit_on_sequences(config: Config, prepared: PreparedData, sequence_ids: Iterable) -> FittedPipeline:
+    """Fit on the given training sequences.
+
+    Models that early-stop get their own stopping split carved out of these
+    sequences, so the caller's validation set stays untouched and the score
+    reported on it is not optimistically biased.
+    """
+    ids = np.asarray(list(sequence_ids))
+    if not model_class(config.models.model_type).uses_validation:
+        return fit_pipeline(config, prepared, train_samples(prepared, config, ids))
+    fit_ids, stop_ids = holdout_split(ids, config.training.early_stopping_fraction, config.validation.seed)
+    return fit_pipeline(
+        config, prepared, train_samples(prepared, config, fit_ids), eval_samples(prepared, config, stop_ids)
+    )

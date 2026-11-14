@@ -31,9 +31,13 @@
 3. Anything learned from data (scalers, encoders, category maps, target
    statistics) is fitted inside `Representation.fit(train_samples)` or the
    model's `fit` — never on validation/test rows.
-4. Test labels are used only in `training/evaluator.py` for final scoring.
-   Never for training, tuning, early stopping or model selection.
-5. No pretrained weights/embeddings or external data (course rule).
+4. Test prefixes are built unlabelled (`prepare_test`); labels are read by
+   `labels_for_test_prefixes`, called only from `training/evaluator.py`
+   after prediction. Never for training, tuning, early stopping or selection.
+5. Fit through `training/pipeline.fit_on_sequences(train_ids)`: models with
+   `uses_validation = True` get a separate early-stopping split carved from
+   the training sequences, so the validation set you report stays untouched.
+6. No pretrained weights/embeddings or external data (course rule).
 
 ## Recording results
 

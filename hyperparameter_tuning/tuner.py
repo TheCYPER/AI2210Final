@@ -13,7 +13,7 @@ import numpy as np
 
 from configs.config import Config
 from data_loading import holdout_split, kfold_splits
-from training.pipeline import PreparedData, eval_samples, fit_pipeline, prepare_train, train_samples
+from training.pipeline import PreparedData, eval_samples, fit_on_sequences, prepare_train
 from training.reporting import run_header
 from utils.io import save_json
 from utils.metrics import log_loss
@@ -59,7 +59,7 @@ class OptunaTuner:
         scores = []
         for step, (train_ids, val_ids) in enumerate(splits):
             val = eval_samples(prepared, trial_cfg, val_ids)
-            fitted = fit_pipeline(trial_cfg, prepared, train_samples(prepared, trial_cfg, train_ids), val)
+            fitted = fit_on_sequences(trial_cfg, prepared, train_ids)
             scores.append(log_loss(val.y, fitted.predict_proba(val)))
             trial.report(float(np.mean(scores)), step=step)
             if trial.should_prune():

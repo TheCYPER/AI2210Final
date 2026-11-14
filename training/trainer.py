@@ -8,7 +8,7 @@ import joblib
 
 from configs.config import Config
 from data_loading import holdout_split
-from training.pipeline import eval_samples, fit_pipeline, prepare_train, train_samples
+from training.pipeline import eval_samples, fit_on_sequences, prepare_train, train_samples
 from training.reporting import run_header, save_run
 from utils.metrics import compute_metrics
 
@@ -34,7 +34,7 @@ class Trainer:
         logger.info("Holdout: %d train seqs / %d val seqs, %d val samples", len(train_ids), len(val_ids), len(val))
 
         start = time.time()
-        fitted = fit_pipeline(cfg, prepared, train, val)
+        fitted = fit_on_sequences(cfg, prepared, train_ids)  # val stays untouched
         fit_seconds = time.time() - start
 
         train_check = eval_samples(prepared, cfg, train_ids, max_per_sequence=TRAIN_EVAL_SAMPLES_PER_SEQ)

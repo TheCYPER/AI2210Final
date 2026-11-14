@@ -150,9 +150,12 @@ class FeatureConfig:
 
 @dataclass(frozen=True)
 class SequenceConfig:
-    """Settings for the sequence representation used by temporal models."""
+    """Settings for the sequence representation used by temporal models.
 
-    window: int = 64
+    The window length is a model hyperparameter (`params["window"]`), so
+    different models can look back different distances.
+    """
+
     include_numeric: bool = True
 
 
@@ -167,8 +170,9 @@ class TrainingConfig:
     lr: float = 1e-3
     weight_decay: float = 1e-4
     grad_clip: float = 1.0
-    # Final refit on all training sequences keeps this fraction for early stopping.
-    final_fit_val_fraction: float = 0.1
+    # Models that early-stop hold out this fraction of their *training*
+    # sequences as a stopping set, so the reported validation set is untouched.
+    early_stopping_fraction: float = 0.1
     seed: int = 2210
 
 

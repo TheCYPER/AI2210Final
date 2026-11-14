@@ -23,4 +23,5 @@ after a run; fill **Verdict** by hand.
 | 6 | 2026-11-14 13:14 | test | uniform {}; features=current | Pipeline sanity vs brief (~2.64) | baseline | 2.6391 | — |  | Percy | test set, not used for selection |
 | 7 | 2026-11-14 13:14 | test | markov {"alpha": 1.0, "order": 1}; features=current | Pipeline sanity vs brief (~1.81) | baseline | 1.8071 | -0.8320 |  | Percy | test set, not used for selection |
 | 8 | 2026-11-14 13:14 | test | logreg {"C": 1.0, "max_iter": 400}; features=current | Pipeline sanity vs brief (~1.75) | baseline | 1.7529 | -0.0542 |  | Percy | test set, not used for selection |
-| 9 | 2026-11-14 13:14 | generate | markov {"alpha": 1.0, "order": 1}; features=current | Order-1 Markov as a first event generator | baseline | 3gram_jsd=0.1103 | — |  | Percy | real-vs-real floor 3gram_jsd=0.094 |
+| 9 | 2026-11-14 13:14 | generate | markov {"alpha": 1.0, "order": 1}; features=current | Order-1 Markov as a first event generator | baseline | 3gram_jsd=0.1103 | — |  | Percy | superseded by the size-matched JSD row below |
+| 10 | 2026-11-14 13:23 | generate | markov {"alpha": 1.0, "order": 1}; features=current | Order-1 Markov as a first event generator (JSD size-matched to floor) | diagnostics: generated and real-vs-real floor scored on the same 488 rows | 3gram_jsd=0.1256 | +0.0153 |  | Percy | real-vs-real floor: 2gram 0.012, 3gram 0.094 |

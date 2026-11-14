@@ -16,7 +16,7 @@ from typing import Dict, Optional, Tuple
 import numpy as np
 import pandas as pd
 
-from data_loading.samples import SampleSet
+from data_loading.samples import START_COL, SampleSet
 from representations.base import RepresentationContext
 
 PAD = 0
@@ -81,7 +81,10 @@ class SequenceRepresentation:
         return list(self.ctx.spec.numeric) if self.ctx.sequence.include_numeric else []
 
     def fit(self, samples: SampleSet) -> "SequenceRepresentation":
-        rows = samples.frame.iloc[samples.rows]
+        # Windows show every history row, so learn statistics from all rows of
+        # the training sequences (not only cutoff rows) — still train-only.
+        starts = samples.frame[START_COL].to_numpy()
+        rows = samples.frame[np.isin(starts, np.unique(samples.starts))]
         self.categories_ = {c: pd.Index(rows[c].dropna().astype(str).unique()) for c in self._cat_cols}
         nums = rows[self._num_cols].to_numpy(dtype=np.float64)
         nums = np.where(np.isfinite(nums), nums, np.nan)
