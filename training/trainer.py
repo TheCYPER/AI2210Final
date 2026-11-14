@@ -1,0 +1,55 @@
+"""Single grouped holdout run: fast loop for day-to-day model development."""
+
+import logging
+import time
+from typing import Any, Dict
+
+import joblib
+
+from configs.config import Config
+from data_loading import holdout_split
+from training.pipeline import eval_samples, fit_pipeline, prepare_train, train_samples
+from training.reporting import run_header, save_run
+from utils.metrics import compute_metrics
+
+logger = logging.getLogger("training.trainer")
+
+TRAIN_EVAL_SAMPLES_PER_SEQ = 5  # in-range training cutoffs used to gauge overfitting
+
+
+class Trainer:
+    """load -> grouped 80/20 split -> fit -> validation log loss -> save."""
+
+    def __init__(self, config: Config):
+        self.config = config
+
+    def run(self) -> Dict[str, Any]:
+        cfg = self.config
+        prepared = prepare_train(cfg)
+        train_ids, val_ids = holdout_split(
+            prepared.sequence_ids(cfg.columns.sequence_id), cfg.validation.holdout_fraction, cfg.validation.seed
+        )
+        train = train_samples(prepared, cfg, train_ids)
+        val = eval_samples(prepared, cfg, val_ids)
+        logger.info("Holdout: %d train seqs / %d val seqs, %d val samples", len(train_ids), len(val_ids), len(val))
+
+        start = time.time()
+        fitted = fit_pipeline(cfg, prepared, train, val)
+        fit_seconds = time.time() - start
+
+        train_check = eval_samples(prepared, cfg, train_ids, max_per_sequence=TRAIN_EVAL_SAMPLES_PER_SEQ)
+        result = {
+            **run_header(cfg, "holdout"),
+            "n_train_samples": len(train),
+            "fit_seconds": round(fit_seconds, 1),
+            "train": compute_metrics(train_check.y, fitted.predict_proba(train_check)),
+            "val": compute_metrics(val.y, fitted.predict_proba(val)),
+        }
+        logger.info(
+            "Val log loss %.4f | train log loss %.4f", result["val"]["log_loss"], result["train"]["log_loss"]
+        )
+        save_run(cfg, result)
+        model_path = f"{cfg.paths.models_dir}/holdout_{cfg.models.model_type}.joblib"
+        joblib.dump(fitted, model_path)
+        logger.info("Pipeline saved to %s", model_path)
+        return result

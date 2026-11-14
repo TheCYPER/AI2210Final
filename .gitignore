@@ -1,0 +1,21 @@
+# Data (download from the LMS link, see README)
+data/*.csv
+
+# Run outputs (metrics that back the report are copied into experiments.md)
+outputs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+*.joblib
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
