@@ -43,7 +43,12 @@ def test_tabular_representation_shapes(data):
     assert np.isfinite(X_val.X).all()
 
 
-@pytest.mark.parametrize("name", sorted(MODEL_REGISTRY))
+# LightGBM must not train in the pytest process (see tests/isolation.py);
+# tests/test_lgbm_model.py covers it in a child process.
+IN_PROCESS_MODELS = [name for name in sorted(MODEL_REGISTRY) if name != "lgbm"]
+
+
+@pytest.mark.parametrize("name", IN_PROCESS_MODELS)
 def test_every_registered_model_returns_valid_probabilities(data, name):
     vocab, ctx, train, val = data
     model = model_factory(Config(), vocab.size, model_type=name)

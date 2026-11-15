@@ -34,10 +34,11 @@ representations/
   sequence.py              lazy left-padded windows (SequenceInput.batch)
   __init__.py              REPRESENTATIONS registry
 modeling/
-  base_model.py            BaseModel contract
-  torch_base.py            TorchSequenceModel: shared training loop for deep models
-  <name>_model.py          one model per file
-  __init__.py              MODEL_REGISTRY + model_factory
+  base_model.py            BaseModel contract (+ can_generate, report hooks)
+  torch_base.py            TorchSequenceModel: shared training loop, event-only generation
+  torch_layers.py          StepEncoder (per-position embedding) + RoPE helpers
+  <name>_model.py          one model per file: markov, logreg, lgbm, gru, transformer, ...
+  __init__.py              MODEL_REGISTRY (+ lazily imported LAZY_MODELS) + model_factory
 training/
   pipeline.py              prepare data once, fit_pipeline(), sample builders (shared by all modes)
   trainer.py               holdout | cross_validator.py: grouped k-fold | evaluator.py: final test
@@ -46,7 +47,8 @@ hyperparameter_tuning/     Optuna (minimise log loss)
 generation/                rollout.py (sampling), diagnostics.py (metrics), runner.py
 analysis/                  error analysis on OOF predictions
 scripts/log_experiment.py  append a run to experiments.md
-tests/                     pytest on synthetic data (conftest.py builds it)
+tests/                     pytest on synthetic data (conftest.py builds it;
+                           isolation.py runs LightGBM in a child process)
 experiments.md             experiment log / results table (committed, used in the report)
 data/                      CSVs, git-ignored
 outputs/                   run artefacts, git-ignored
@@ -63,8 +65,9 @@ outputs/                   run artefacts, git-ignored
 - **Run modes are thin orchestrators** that only call `training/pipeline.py`
   helpers (`prepare_train`, `eval_samples`, `fit_on_sequences`, `prepare_test`).
   Example: `training/trainer.py` is ~60 lines.
-- Heavy optional deps (torch) are imported inside functions or import-guarded
-  in the registry, so the classical path never needs them.
+- Heavy deps (torch, lightgbm) are registered in `LAZY_MODELS` and imported
+  only when that model is selected, so a run never loads both OpenMP
+  runtimes (see quality-guidelines.md).
 
 ---
 

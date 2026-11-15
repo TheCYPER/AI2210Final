@@ -78,8 +78,11 @@ def _examples(prepared: PreparedData, prefixes, truth, generated, k: int = 5) ->
 def run_generation(config: Config) -> Dict[str, Any]:
     gen = config.generation
     cfg = config.with_model(gen.model_type)
-    if not model_class(gen.model_type).supports_generation:
-        raise ValueError(f"Model '{gen.model_type}' cannot generate; pick an event-only model")
+    if not model_class(gen.model_type).can_generate(cfg.model_params(gen.model_type)):
+        raise ValueError(
+            f"Model '{gen.model_type}' cannot generate; pick an event-only model "
+            '(markov, or a deep model with --params \'{"event_only": true}\')'
+        )
     rng = np.random.default_rng(gen.seed)
     prepared = prepare_train(cfg)
     train_ids, val_ids = holdout_split(

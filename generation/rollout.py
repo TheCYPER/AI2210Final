@@ -39,7 +39,7 @@ def sample_continuations(
 
     `prefixes` is an (n, P) int array of vocab ids (equal-length real prefixes).
     """
-    if not model.supports_generation:
+    if not model.can_generate(model.params):
         raise ValueError(f"{type(model).__name__} does not support event-only generation")
     histories = np.repeat(np.asarray(prefixes, dtype=np.int64), samples_per_prefix, axis=0)
     generated = np.empty((len(histories), horizon), dtype=np.int64)

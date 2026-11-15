@@ -33,7 +33,11 @@ class Evaluator:
         proba = fitted.predict_proba(test)
 
         y_true = labels_for_test_prefixes(cfg, prepared.vocab, test.sequence_ids)
-        result = {**run_header(cfg, "test"), "test": compute_metrics(y_true, proba)}
+        result = {
+            **run_header(cfg, "test"),
+            "test": compute_metrics(y_true, proba),
+            "model_report": fitted.model.report(),
+        }
         logger.info("Test log loss %.4f", result["test"]["log_loss"])
         save_run(cfg, result)
 

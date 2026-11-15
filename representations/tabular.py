@@ -56,4 +56,5 @@ class TabularRepresentation:
         if self.transformer_ is None:
             raise RuntimeError("TabularRepresentation.transform called before fit")
         X = self.transformer_.transform(self._select(samples)).astype(np.float32)
-        return TabularInput(X=X, y=samples.y)
+        names = tuple(str(n) for n in self.transformer_.get_feature_names_out())
+        return TabularInput(X=X, y=samples.y, feature_names=names)

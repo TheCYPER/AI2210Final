@@ -18,7 +18,14 @@ requires an autoregressive **event-sequence generation** study.
 python3.11 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+brew install libomp   # macOS only: LightGBM needs an OpenMP runtime
 ```
+
+> **macOS:** LightGBM (Homebrew `libomp`) and PyTorch (its own `libomp`)
+> must not run in the same Python process — it segfaults or hangs. Each
+> `main.py` run uses one model and imports only that model's library, so
+> normal use is safe; combine LightGBM and deep-model predictions through
+> saved prediction files.
 
 Download the three CSVs from the course LMS (Group Project AI2210 → dataset
 link) into `data/`:
@@ -34,6 +41,10 @@ data/eventflow_test_labels.csv
 ```bash
 python main.py --mode eda                      # summary + plots -> outputs/eda/
 python main.py --mode train    --model logreg  # grouped 80/20 holdout
+python main.py --mode train    --model lgbm --features current,lags,time_gaps,window_counts,time_since,sensor_rolling
+python main.py --mode train    --model gru          # deep model 1 (MPS/CUDA if available)
+python main.py --mode train    --model transformer  # deep model 2 (causal, RoPE)
+python main.py --mode generate --model transformer --params '{"event_only": true}'
 python main.py --mode cv       --model logreg  # grouped 5-fold CV + OOF error analysis
 python main.py --mode tune     --model markov --trials 30
 python main.py --mode evaluate --model logreg  # refit on all train, score the test set
@@ -41,7 +52,8 @@ python main.py --mode generate --model markov  # rollouts + sequence diagnostics
 pytest                                         # unit + integration tests (synthetic data)
 ```
 
-Useful overrides: `--params '{"order": 2}'`, `--features current,lags,time_gaps`,
+Useful overrides: `--params '{"order": 2}'` (deep models also accept any
+training setting, e.g. `'{"lr": 3e-4, "window": 128}'`), `--features current,lags,time_gaps`,
 `--apply_tune_results outputs/metrics/tune_markov.json`.
 
 Every run writes `outputs/metrics/<mode>_<model>.json` and `latest.json`;
@@ -72,6 +84,12 @@ run to [`experiments.md`](experiments.md), the results table used in the report.
 | prior | class frequency | 2.1655 | — | — | — |
 | markov (order 1) | previous event | 1.7728 | 1.7746 ± 0.0032 | 1.8071 | ~1.81 |
 | logreg | current row | 1.7247 | 1.7283 ± 0.0036 | 1.7529 | ~1.75 |
+| lgbm | all 6 causal feature groups | 1.4808 | — | — | — |
+| gru | last 64 raw rows | 1.4451 | — | — | — |
+| transformer (RoPE) | last 64 raw rows | **1.4244** | — | — | — |
+
+Untuned defaults; CV and test scores for the three main models are still to
+be run. Details per run in [`experiments.md`](experiments.md).
 
 ## Architecture
 
@@ -90,7 +108,7 @@ data_loading/            load + sort CSVs, event vocabulary, cutoff samples, gro
 data_exploration/        EDA summary and plots
 feature_engineering/     causal feature groups: current, lags, time_gaps, window_counts, time_since, sensor_rolling
 representations/         tabular (one vector per cutoff) and sequence (lazy left-padded windows)
-modeling/                BaseModel + MODEL_REGISTRY; uniform, prior, markov, logreg; torch_base for deep models
+modeling/                BaseModel + MODEL_REGISTRY; uniform, prior, markov, logreg, lgbm, gru, transformer
 training/                pipeline (shared fit/predict), trainer (holdout), cross_validator, evaluator (test)
 hyperparameter_tuning/   Optuna, minimising validation log loss
 generation/              autoregressive sampling + diagnostics (JSD, n-gram JSD, distinct-n, duplicates, NN similarity)
@@ -102,11 +120,13 @@ tests/                   pytest suite on synthetic data
 ### Extending
 
 **New model** — create `modeling/my_model.py` subclassing `BaseModel`
-(classical) or `TorchSequenceModel` (deep: implement only `build_network`),
-set `input_kind`, register it in `modeling/__init__.py`, and add default
-params in `ModelConfig.params` (plus a search space in `TuningConfig` if you
-tune it). Event-only models that implement `next_event_proba` can also drive
-`--mode generate`.
+(classical) or `TorchSequenceModel` (deep: implement only `build_network`;
+`modeling/torch_layers.py` has a ready per-position encoder), set
+`input_kind`, register it in `modeling/__init__.py` (models with heavy
+dependencies go in `LAZY_MODELS`), and add default params in
+`ModelConfig.params` (plus a search space in `TuningConfig` if you tune it).
+Models that see only past events can drive `--mode generate`: Markov always,
+deep models when trained with `event_only: true`.
 
 **New feature group** — add a causal function in
 `feature_engineering/row_features.py`, register it in `FEATURE_GROUPS`, enable

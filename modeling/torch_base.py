@@ -16,12 +16,16 @@ Batch tensors seen by `forward` (B = batch, W = params["window"]):
   mask (B, W) bool         True = real event; nn.MultiheadAttention's
                            key_padding_mask expects the inverse (~mask)
 The last position (index -1) is always the cutoff row.
+
+Models built with `params["event_only"] = True` must ignore everything but
+`events` and `mask`; they can then drive autoregressive generation through
+`next_event_proba`, which builds the same left-padded event windows.
 """
 
 import copy
 import logging
 from abc import abstractmethod
-from typing import Any, Dict, List
+from typing import Any, Dict, Iterable, List
 
 import numpy as np
 
@@ -61,6 +65,10 @@ class TorchSequenceModel(BaseModel):
     @property
     def window(self) -> int:
         return int(self.params.get("window", 64))
+
+    @classmethod
+    def can_generate(cls, params: Dict[str, Any]) -> bool:
+        return bool(params.get("event_only", False))
 
     def _to_tensors(self, batch: Dict[str, np.ndarray], device) -> Dict[str, Any]:
         import torch
@@ -102,6 +110,7 @@ class TorchSequenceModel(BaseModel):
         set_seed(seed)
         device = resolve_device(str(self._hp("device")))
         net = self.build_network(train.meta).to(device)
+        self.meta_ = train.meta
         optimizer = torch.optim.AdamW(
             net.parameters(), lr=float(self._hp("lr")), weight_decay=float(self._hp("weight_decay"))
         )
@@ -114,11 +123,13 @@ class TorchSequenceModel(BaseModel):
             train_loss = self._train_epoch(net, optimizer, train, rng, device)
             if not np.isfinite(train_loss):
                 raise RuntimeError(f"Training diverged at epoch {epoch + 1} (loss={train_loss}); lower lr")
-            val_loss = log_loss(val.y, self._predict(val)) if val is not None else float("nan")
+            if val is None:  # None (not NaN) keeps the saved run JSON strict
+                history.append({"epoch": epoch + 1, "train_loss": train_loss, "val_log_loss": None})
+                logger.info("epoch %d train_loss=%.4f", epoch + 1, train_loss)
+                continue
+            val_loss = log_loss(val.y, self._predict(val))
             history.append({"epoch": epoch + 1, "train_loss": train_loss, "val_log_loss": val_loss})
             logger.info("epoch %d train_loss=%.4f val_log_loss=%.4f", epoch + 1, train_loss, val_loss)
-            if val is None:
-                continue
             if val_loss < best - 1e-4:
                 best, best_state, bad_epochs = val_loss, copy.deepcopy(net.state_dict()), 0
             else:
@@ -131,16 +142,65 @@ class TorchSequenceModel(BaseModel):
         self.is_fitted_ = True
         return self
 
-    def _predict(self, data) -> np.ndarray:
+    def _predict_batches(self, batches: Iterable[Dict[str, np.ndarray]]) -> np.ndarray:
         import torch
 
         self.net_.eval()
         parts = []
         with torch.no_grad():
-            for batch in self._iterate(data, np.arange(len(data)), int(self._hp("batch_size")) * 4):
+            for batch in batches:
                 logits = self.net_(self._to_tensors(batch, self.device_))
                 parts.append(torch.softmax(logits.float(), dim=-1).cpu().numpy().astype(np.float64))
         return np.concatenate(parts) if parts else np.zeros((0, self.n_classes))
+
+    def _predict(self, data) -> np.ndarray:
+        return self._predict_batches(self._iterate(data, np.arange(len(data)), int(self._hp("batch_size")) * 4))
+
+    def _event_window_batch(self, history: np.ndarray) -> Dict[str, np.ndarray]:
+        """Left-padded event-only window, identical to SequenceInput.batch for events/mask."""
+        n, length = history.shape
+        W, meta = self.window, self.meta_
+        take = min(length, W)
+        events = np.zeros((n, W), dtype=np.int64)
+        events[:, W - take :] = history[:, length - take :] + 1
+        n_cat = len(meta.cat_cardinalities)
+        return {
+            "events": events,
+            "mask": events > 0,
+            "cats": np.zeros((n, W, n_cat), dtype=np.int64),
+            "nums": np.zeros((n, W, meta.n_numeric), dtype=np.float32),
+            "num_missing": np.zeros((n, W, meta.n_numeric), dtype=bool),
+            "log_dt": np.zeros((n, W), dtype=np.float32),
+        }
+
+    def next_event_proba(self, history: np.ndarray) -> np.ndarray:
+        self._check_fitted()
+        if not self.can_generate(self.params):
+            raise NotImplementedError(
+                f"{type(self).__name__} uses side columns a rollout cannot produce; train with event_only=true"
+            )
+        history = np.asarray(history, dtype=np.int64)
+        if history.ndim != 2 or history.shape[1] == 0:
+            raise ValueError(f"history must be a non-empty (n, T) array, got shape {history.shape}")
+        if history.size and (history.min() < 0 or history.max() >= self.meta_.n_events - 1):
+            raise ValueError(f"history holds ids outside 0..{self.meta_.n_events - 2} (vocab ids, not +1 shifted)")
+        chunk = int(self._hp("batch_size")) * 4
+        return self._predict_batches(
+            self._event_window_batch(history[i : i + chunk]) for i in range(0, len(history), chunk)
+        )
+
+    def report(self) -> Dict[str, Any]:
+        self._check_fitted()
+        scores = [h["val_log_loss"] for h in self.history_]
+        has_val = bool(scores) and all(s is not None for s in scores)
+        best = int(np.argmin(scores)) if has_val else len(self.history_) - 1
+        return {
+            "epochs_run": len(self.history_),
+            "best_epoch": best + 1,
+            "best_stop_log_loss": round(float(scores[best]), 4) if has_val else None,
+            "n_parameters": int(sum(p.numel() for p in self.net_.parameters())),
+            "history": self.history_,
+        }
 
     def predict_proba(self, data) -> np.ndarray:
         self._check_fitted()

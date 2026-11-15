@@ -44,6 +44,7 @@ class Trainer:
             "fit_seconds": round(fit_seconds, 1),
             "train": compute_metrics(train_check.y, fitted.predict_proba(train_check)),
             "val": compute_metrics(val.y, fitted.predict_proba(val)),
+            "model_report": fitted.model.report(),
         }
         logger.info(
             "Val log loss %.4f | train log loss %.4f", result["val"]["log_loss"], result["train"]["log_loss"]

@@ -182,6 +182,44 @@ def _default_model_params() -> Dict[str, Dict[str, Any]]:
         "prior": {"smoothing": 1.0},
         "markov": {"order": 1, "alpha": 1.0},
         "logreg": {"C": 1.0, "max_iter": 400},
+        # LightGBM booster params + fit-loop keys (n_estimators, early_stopping_rounds, log_every).
+        "lgbm": {
+            "learning_rate": 0.05,
+            "num_leaves": 63,
+            "min_child_samples": 200,
+            "feature_fraction": 0.8,
+            "bagging_fraction": 0.8,
+            "bagging_freq": 1,
+            "lambda_l2": 1.0,
+            "n_estimators": 3000,
+            "early_stopping_rounds": 50,
+            "log_every": 50,
+        },
+        # Deep models: any TrainingConfig field (lr, batch_size, max_epochs, ...)
+        # can be overridden here per model. event_only=True -> can generate.
+        "gru": {
+            "window": 64,
+            "d_model": 128,
+            "hidden": 128,
+            "num_layers": 2,
+            "event_dim": 32,
+            "cat_dim": 8,
+            "dropout": 0.1,
+            "event_only": False,
+        },
+        "transformer": {
+            "window": 64,
+            "d_model": 128,
+            "n_heads": 4,
+            "n_layers": 3,
+            "ff_mult": 4,
+            "event_dim": 32,
+            "cat_dim": 8,
+            "dropout": 0.1,
+            "rope": True,
+            "rope_base": 10000.0,
+            "event_only": False,
+        },
     }
 
 
@@ -204,6 +242,27 @@ def _default_search_spaces() -> Dict[str, Dict[str, Tuple[Any, ...]]]:
         "logreg": {"C": ("log_float", 1e-3, 10.0)},
         "markov": {"order": ("int", 1, 4), "alpha": ("log_float", 1e-3, 10.0)},
         "prior": {"smoothing": ("log_float", 1e-2, 100.0)},
+        "lgbm": {
+            "learning_rate": ("log_float", 0.02, 0.2),
+            "num_leaves": ("int", 15, 255),
+            "min_child_samples": ("int", 20, 1000),
+            "feature_fraction": ("float", 0.4, 1.0),
+            "lambda_l2": ("log_float", 1e-3, 10.0),
+        },
+        "gru": {
+            "window": ("categorical", [32, 64, 128]),
+            "hidden": ("categorical", [64, 128, 256]),
+            "num_layers": ("int", 1, 3),
+            "dropout": ("float", 0.0, 0.3),
+            "lr": ("log_float", 3e-4, 3e-3),
+        },
+        "transformer": {
+            "window": ("categorical", [32, 64, 128]),
+            "d_model": ("categorical", [64, 128, 192]),
+            "n_layers": ("int", 2, 4),
+            "dropout": ("float", 0.0, 0.3),
+            "lr": ("log_float", 3e-4, 3e-3),
+        },
     }
 
 

@@ -26,6 +26,8 @@ class BaseModel(ABC):
       input_kind          which representation it consumes ("tabular" / "sequence")
       uses_validation     whether fit() needs a validation split (early stopping)
       supports_generation whether next_event_proba() works on event-only histories
+                          (models whose answer depends on params override
+                          `can_generate` instead)
 
     To add a model: subclass BaseModel (or TorchSequenceModel), implement
     fit / predict_proba, register it in modeling/__init__.py MODEL_REGISTRY,
@@ -56,6 +58,15 @@ class BaseModel(ABC):
     @abstractmethod
     def predict_proba(self, data) -> np.ndarray:
         """Return an (n_samples, n_classes) matrix whose rows sum to 1."""
+
+    @classmethod
+    def can_generate(cls, params: Dict[str, Any]) -> bool:
+        """Whether a model built with `params` can drive `--mode generate`."""
+        return cls.supports_generation
+
+    def report(self) -> Dict[str, Any]:
+        """Model-specific facts worth saving with a run (best epoch, importances, ...)."""
+        return {}
 
     def next_event_proba(self, history: np.ndarray) -> np.ndarray:
         """Next-event distribution from event-only histories.

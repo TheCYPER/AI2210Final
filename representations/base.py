@@ -1,7 +1,7 @@
 """Shared types for representations (how a model sees a sample)."""
 
 from dataclasses import dataclass
-from typing import Optional, Protocol
+from typing import Optional, Protocol, Tuple
 
 import numpy as np
 
@@ -25,6 +25,7 @@ class TabularInput:
 
     X: np.ndarray  # (n, d) float32
     y: Optional[np.ndarray]  # (n,) int64
+    feature_names: Tuple[str, ...] = ()  # one per column of X (e.g. for importances)
 
     def __len__(self) -> int:
         return len(self.X)
