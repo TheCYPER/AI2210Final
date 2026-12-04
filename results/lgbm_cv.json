@@ -1,0 +1,73 @@
+{
+  "run_id": "20261204-223931",
+  "mode": "cv",
+  "model": "lgbm",
+  "params": {
+    "learning_rate": 0.022895489280381078,
+    "num_leaves": 39,
+    "min_child_samples": 432,
+    "feature_fraction": 0.6782106202749397,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "lambda_l2": 8.538165863872193,
+    "n_estimators": 3000,
+    "early_stopping_rounds": 50,
+    "log_every": 50
+  },
+  "feature_groups": [
+    "current",
+    "lags",
+    "time_gaps",
+    "window_counts",
+    "time_since",
+    "sensor_rolling"
+  ],
+  "eval_prefix_len_range": [
+    90,
+    220
+  ],
+  "train_max_samples_per_seq": null,
+  "n_folds": 5,
+  "log_loss_mean": 1.4807749266280488,
+  "log_loss_std": 0.002101945760819225,
+  "log_loss_per_fold": [
+    1.4776155969307159,
+    1.4821297388853618,
+    1.4831957239970404,
+    1.4819200311613971,
+    1.4790135421657287
+  ],
+  "accuracy_mean": 0.5244654614172873,
+  "folds": [
+    {
+      "log_loss": 1.4776155969307159,
+      "accuracy": 0.5245647739871527,
+      "top3_accuracy": 0.7861658640622223,
+      "n_samples": 118157
+    },
+    {
+      "log_loss": 1.4821297388853618,
+      "accuracy": 0.5233776348516443,
+      "top3_accuracy": 0.783148673885553,
+      "n_samples": 119409
+    },
+    {
+      "log_loss": 1.4831957239970404,
+      "accuracy": 0.522672673920814,
+      "top3_accuracy": 0.7833149070233335,
+      "n_samples": 120299
+    },
+    {
+      "log_loss": 1.4819200311613971,
+      "accuracy": 0.5268613965261703,
+      "top3_accuracy": 0.7831187863245016,
+      "n_samples": 120098
+    },
+    {
+      "log_loss": 1.4790135421657287,
+      "accuracy": 0.5248508278006555,
+      "top3_accuracy": 0.784225565173544,
+      "n_samples": 118990
+    }
+  ]
+}
