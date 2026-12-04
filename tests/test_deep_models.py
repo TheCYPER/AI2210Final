@@ -149,3 +149,23 @@ def test_deep_models_registered_with_config_defaults():
 def test_transformer_rejects_bad_heads():
     with pytest.raises(ValueError, match="divisible"):
         TransformerModel({**TRANSFORMER_PARAMS, "d_model": 30}, 5, TRAINING).build_network(None)
+
+
+@pytest.mark.parametrize(
+    "switch", [{"use_sensors": False}, {"use_time_gap": False}, {"use_categoricals": False}]
+)
+def test_ablation_switch_ignores_its_input_group(seq_data, switch):
+    """With an input group switched off, perturbing that group leaves predictions unchanged."""
+    vocab, train, val, _ = seq_data
+    training = TrainingConfig(device="cpu", batch_size=64, max_epochs=1)
+    model = GRUModel({**GRU_PARAMS, **switch}, vocab.size, training).fit(train, val)
+    batch = val.batch(np.arange(min(32, len(val))), GRU_PARAMS["window"])
+    perturbed = {k: v.copy() for k, v in batch.items()}
+    if "use_sensors" in switch:
+        perturbed["nums"] = perturbed["nums"] + 5.0
+    elif "use_time_gap" in switch:
+        perturbed["log_dt"] = perturbed["log_dt"] + 5.0
+    else:
+        perturbed["cats"] = np.where(perturbed["cats"] > 0, 1, 0)
+    base = model._predict_batches([batch])
+    assert np.allclose(base, model._predict_batches([perturbed]), atol=1e-6)

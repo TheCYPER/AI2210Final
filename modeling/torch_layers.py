@@ -11,6 +11,21 @@ import torch
 from torch import nn
 
 
+def step_encoder_from_params(meta, d_model: int, dropout: float, p: dict) -> "StepEncoder":
+    """Build a StepEncoder from a model's params dict (shared by GRU/Transformer)."""
+    return StepEncoder(
+        meta,
+        d_model,
+        int(p["event_dim"]),
+        int(p["cat_dim"]),
+        dropout,
+        bool(p.get("event_only", False)),
+        use_categoricals=bool(p.get("use_categoricals", True)),
+        use_sensors=bool(p.get("use_sensors", True)),
+        use_time_gap=bool(p.get("use_time_gap", True)),
+    )
+
+
 class StepEncoder(nn.Module):
     """Embed each window position -> (B, W, d_model).
 
@@ -19,27 +34,51 @@ class StepEncoder(nn.Module):
     numeric columns, their missing flags and log1p of the time gap.
     `event_only` models see nothing a rollout cannot produce, so they can
     generate event sequences autoregressively.
+
+    `use_categoricals`, `use_sensors` and `use_time_gap` switch single input
+    groups off for ablations (ignored when `event_only`).
     """
 
-    def __init__(self, meta, d_model: int, event_dim: int, cat_dim: int, dropout: float, event_only: bool):
+    def __init__(
+        self,
+        meta,
+        d_model: int,
+        event_dim: int,
+        cat_dim: int,
+        dropout: float,
+        event_only: bool,
+        use_categoricals: bool = True,
+        use_sensors: bool = True,
+        use_time_gap: bool = True,
+    ):
         super().__init__()
         self.event_only = event_only
+        self.use_cats = use_categoricals and not event_only
+        self.use_nums = use_sensors and not event_only
+        self.use_dt = use_time_gap and not event_only
         self.event_emb = nn.Embedding(meta.n_events, event_dim, padding_idx=0)
         in_dim = event_dim + 1
-        if not event_only:
+        if self.use_cats:
             self.cat_embs = nn.ModuleList(
                 nn.Embedding(card, cat_dim, padding_idx=0) for card in meta.cat_cardinalities
             )
-            in_dim += cat_dim * len(meta.cat_cardinalities) + 2 * meta.n_numeric + 1
+            in_dim += cat_dim * len(meta.cat_cardinalities)
+        if self.use_nums:
+            in_dim += 2 * meta.n_numeric
+        if self.use_dt:
+            in_dim += 1
         self.proj = nn.Sequential(nn.Linear(in_dim, d_model), nn.GELU(), nn.Dropout(dropout))
 
     def forward(self, batch: Dict[str, torch.Tensor]) -> torch.Tensor:
         mask = batch["mask"]
         parts = [self.event_emb(batch["events"]), mask.float().unsqueeze(-1)]
-        if not self.event_only:
+        if self.use_cats:
             cats = batch["cats"]
             parts += [emb(cats[..., i]) for i, emb in enumerate(self.cat_embs)]
-            parts += [batch["nums"], batch["num_missing"].float(), batch["log_dt"].unsqueeze(-1)]
+        if self.use_nums:
+            parts += [batch["nums"], batch["num_missing"].float()]
+        if self.use_dt:
+            parts.append(batch["log_dt"].unsqueeze(-1))
         x = torch.cat(parts, dim=-1) * mask.unsqueeze(-1)  # padded slots carry no content
         return self.proj(x)
 
