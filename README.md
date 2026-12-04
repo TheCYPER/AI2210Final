@@ -45,7 +45,7 @@ Everything reported in the write-up is run by one script; each run is logged to
 ```bash
 scripts/run_all.sh                       # all stages: baselines lgbm deep generate summary
 scripts/run_all.sh lgbm summary          # or pick stages
-DEEP_CV=1 scripts/run_all.sh deep        # optional: 5-fold CV of the Transformer (~4 h extra)
+scripts/run_all.sh deep_cv summary      # optional: 5-fold CV of the Transformer (~4 h on MPS)
 ```
 
 Deep-model ablation switches (`--params`): `use_sensors`, `use_time_gap`,

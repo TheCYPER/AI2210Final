@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Reproduce every experiment reported in the write-up.
 #
-#   scripts/run_all.sh [stage ...]     stages: baselines lgbm deep generate summary  (default: all)
+#   scripts/run_all.sh [stage ...]     stages: baselines lgbm deep deep_cv generate summary
+#                                      (default: all except deep_cv)
 #
 # Every main.py run is appended to experiments.md (scripts/log_experiment.py)
 # and its metrics JSON is copied to results/<tag>.json, so runs of the same
@@ -104,17 +105,21 @@ stage_deep() {
     -- --mode train --model transformer ${tuned[@]+"${tuned[@]}"} --params '{"rope": false}'
   run tf_event_only      "Events only (no side columns): what do measurements add?" "transformer event_only" \
     -- --mode train --model transformer ${tuned[@]+"${tuned[@]}"} --params '{"event_only": true}'
-  # 3. Optional CV, then final test scores.
-  if [[ "$DEEP_CV" == "1" ]]; then
-    run tf_cv "Variance of the final Transformer across folds" "transformer 5-fold" \
-      -- --mode cv --model transformer ${tuned[@]+"${tuned[@]}"}
-    copy_analysis transformer tf_cv_oof
-  fi
+  # 3. Optional CV (or run the deep_cv stage on its own later), then final test scores.
+  if [[ "$DEEP_CV" == "1" ]]; then stage_deep_cv; fi
   run gru_test "Final GRU test score (refit on all train)" "gru, test" -- --mode evaluate --model gru
   copy_analysis test_gru gru_test
   run tf_test "Final Transformer test score (refit on all train)" "transformer, test" \
     -- --mode evaluate --model transformer ${tuned[@]+"${tuned[@]}"}
   copy_analysis test_transformer tf_test
+}
+
+stage_deep_cv() {  # grouped 5-fold CV of the final Transformer (~4 h on MPS)
+  local tuned=()
+  [[ -f results/tune_transformer.json ]] && tuned=(--apply_tune_results results/tune_transformer.json)
+  run tf_cv "Variance of the final Transformer across folds" "transformer 5-fold" \
+    -- --mode cv --model transformer ${tuned[@]+"${tuned[@]}"}
+  copy_analysis transformer tf_cv_oof
 }
 
 gen_run() {  # gen_run <tag> <model> <params-json> <generation-json> <hypothesis>
@@ -135,7 +140,7 @@ stage_summary() { python scripts/summarize_results.py; }
 if [[ $# -eq 0 ]]; then set -- baselines lgbm deep generate summary; fi
 for stage in "$@"; do
   case "$stage" in
-    baselines|lgbm|deep|generate|summary) "stage_$stage" ;;
-    *) echo "unknown stage '$stage' (baselines lgbm deep generate summary)" >&2; exit 2 ;;
+    baselines|lgbm|deep|deep_cv|generate|summary) "stage_$stage" ;;
+    *) echo "unknown stage '$stage' (baselines lgbm deep deep_cv generate summary)" >&2; exit 2 ;;
   esac
 done
