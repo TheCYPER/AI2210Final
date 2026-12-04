@@ -9,6 +9,7 @@ Usage:
     python main.py --mode tune     --model logreg --trials 20
     python main.py --mode evaluate --model logreg            # refit on all train, score test
     python main.py --mode generate --model markov            # rollouts + diagnostics
+    python main.py --mode generate --model transformer --params '{"event_only": true}' --generation '{"temperature": 0.8}'
     python main.py --mode train --model logreg --features current,lags,time_gaps
     python main.py --mode cv --model logreg --apply_tune_results outputs/metrics/tune_logreg.json
 """
@@ -37,6 +38,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--params", default=None, help="JSON dict merged into the model's params")
     parser.add_argument("--features", default=None, help="Comma-separated feature groups (overrides FeatureConfig.groups)")
     parser.add_argument("--apply_tune_results", default=None, help="Path to a tune_<model>.json; merges best_params")
+    parser.add_argument("--generation", default=None, help='JSON dict of GenerationConfig overrides, e.g. \'{"temperature": 0.8}\'')
     parser.add_argument("--trials", type=int, default=None, help="Optuna trials for --mode tune")
     return parser.parse_args(argv)
 
@@ -55,7 +57,13 @@ def build_config(args: argparse.Namespace) -> Config:
             raise SystemExit(f"--params must be a JSON object: {exc}") from exc
     config = config.with_model(model, overrides)
     if args.mode == "generate":
-        config = replace(config, generation=replace(config.generation, model_type=model))
+        gen_overrides = {}
+        if args.generation:
+            try:
+                gen_overrides = json.loads(args.generation)
+            except json.JSONDecodeError as exc:
+                raise SystemExit(f"--generation must be a JSON object: {exc}") from exc
+        config = replace(config, generation=replace(config.generation, model_type=model, **gen_overrides))
     if args.features:
         config = config.with_feature_groups(tuple(g.strip() for g in args.features.split(",") if g.strip()))
     if args.trials is not None:
