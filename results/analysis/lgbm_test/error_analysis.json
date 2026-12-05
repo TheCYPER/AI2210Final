@@ -1,0 +1,432 @@
+{
+  "per_class": [
+    {
+      "class": "MAINTENANCE_CHECK",
+      "support": 123,
+      "mean_nll": 1.6095728856812181,
+      "share_of_total_nll": 0.14853645700506785,
+      "recall": 0.35772357723577236
+    },
+    {
+      "class": "VIBRATION_WARNING",
+      "support": 102,
+      "mean_nll": 1.703682805029851,
+      "share_of_total_nll": 0.13037857008310846,
+      "recall": 0.5
+    },
+    {
+      "class": "TEMP_WARNING",
+      "support": 91,
+      "mean_nll": 1.4073496098760145,
+      "share_of_total_nll": 0.096086127602251,
+      "recall": 0.5604395604395604
+    },
+    {
+      "class": "COMPONENT_REPLACED",
+      "support": 50,
+      "mean_nll": 2.425043993440934,
+      "share_of_total_nll": 0.09097182928837515,
+      "recall": 0.12
+    },
+    {
+      "class": "RECOVERY",
+      "support": 283,
+      "mean_nll": 0.42468324171479443,
+      "share_of_total_nll": 0.09017141005613191,
+      "recall": 0.9540636042402827
+    },
+    {
+      "class": "COOLING_FAULT",
+      "support": 90,
+      "mean_nll": 1.1806409184156526,
+      "share_of_total_nll": 0.0797219002495063,
+      "recall": 0.6888888888888889
+    },
+    {
+      "class": "EMERGENCY_STOP",
+      "support": 34,
+      "mean_nll": 2.796409802800401,
+      "share_of_total_nll": 0.07133407509486787,
+      "recall": 0.058823529411764705
+    },
+    {
+      "class": "COOLING_ACTIVATED",
+      "support": 36,
+      "mean_nll": 2.5537529459687063,
+      "share_of_total_nll": 0.06897610761910755,
+      "recall": 0.16666666666666666
+    },
+    {
+      "class": "LOAD_INCREASE",
+      "support": 29,
+      "mean_nll": 2.2449914665055415,
+      "share_of_total_nll": 0.04884611123689693,
+      "recall": 0.10344827586206896
+    },
+    {
+      "class": "LOAD_DECREASE",
+      "support": 18,
+      "mean_nll": 3.3455925608698687,
+      "share_of_total_nll": 0.04518173006761036,
+      "recall": 0.0
+    },
+    {
+      "class": "ROUTINE_CHECK",
+      "support": 14,
+      "mean_nll": 3.8471225004376928,
+      "share_of_total_nll": 0.04040930236573316,
+      "recall": 0.0
+    },
+    {
+      "class": "PRESSURE_WARNING",
+      "support": 12,
+      "mean_nll": 4.34982453827212,
+      "share_of_total_nll": 0.0391624890666263,
+      "recall": 0.0
+    },
+    {
+      "class": "SENSOR_RESET",
+      "support": 12,
+      "mean_nll": 3.659904112943831,
+      "share_of_total_nll": 0.03295097389491456,
+      "recall": 0.16666666666666666
+    },
+    {
+      "class": "CONTROL_ALERT",
+      "support": 6,
+      "mean_nll": 3.8370469938754233,
+      "share_of_total_nll": 0.017272916369802428,
+      "recall": 0.0
+    }
+  ],
+  "confusion_matrix": {
+    "labels": [
+      "COMPONENT_REPLACED",
+      "CONTROL_ALERT",
+      "COOLING_ACTIVATED",
+      "COOLING_FAULT",
+      "EMERGENCY_STOP",
+      "LOAD_DECREASE",
+      "LOAD_INCREASE",
+      "MAINTENANCE_CHECK",
+      "PRESSURE_WARNING",
+      "RECOVERY",
+      "ROUTINE_CHECK",
+      "SENSOR_RESET",
+      "TEMP_WARNING",
+      "VIBRATION_WARNING"
+    ],
+    "matrix": [
+      [
+        6,
+        0,
+        0,
+        3,
+        1,
+        0,
+        0,
+        11,
+        0,
+        18,
+        0,
+        2,
+        7,
+        2
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        2,
+        0,
+        0,
+        0,
+        2
+      ],
+      [
+        0,
+        0,
+        6,
+        1,
+        0,
+        0,
+        0,
+        3,
+        0,
+        9,
+        0,
+        0,
+        6,
+        11
+      ],
+      [
+        1,
+        0,
+        0,
+        62,
+        1,
+        0,
+        0,
+        9,
+        0,
+        2,
+        0,
+        0,
+        11,
+        4
+      ],
+      [
+        0,
+        0,
+        1,
+        4,
+        2,
+        0,
+        1,
+        6,
+        0,
+        7,
+        0,
+        0,
+        6,
+        7
+      ],
+      [
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        2,
+        0,
+        7,
+        0,
+        2,
+        2,
+        2
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        4,
+        0,
+        16,
+        0,
+        1,
+        1,
+        4
+      ],
+      [
+        0,
+        0,
+        0,
+        14,
+        2,
+        0,
+        3,
+        44,
+        0,
+        18,
+        0,
+        0,
+        17,
+        25
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        2,
+        0,
+        4,
+        0,
+        0,
+        3,
+        2
+      ],
+      [
+        2,
+        0,
+        0,
+        2,
+        1,
+        1,
+        1,
+        0,
+        0,
+        270,
+        0,
+        0,
+        2,
+        4
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        4,
+        0,
+        6,
+        0,
+        1,
+        0,
+        2
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        6,
+        0,
+        2,
+        1,
+        1
+      ],
+      [
+        0,
+        0,
+        3,
+        7,
+        1,
+        0,
+        2,
+        10,
+        0,
+        8,
+        0,
+        1,
+        51,
+        8
+      ],
+      [
+        0,
+        0,
+        1,
+        7,
+        2,
+        0,
+        0,
+        11,
+        0,
+        22,
+        0,
+        0,
+        8,
+        51
+      ]
+    ]
+  },
+  "calibration": {
+    "ece": 0.03162264437441194,
+    "bins": [
+      {
+        "bin": [
+          0.1,
+          0.2
+        ],
+        "count": 17,
+        "confidence": 0.1732090007071796,
+        "accuracy": 0.11764705882352941
+      },
+      {
+        "bin": [
+          0.2,
+          0.30000000000000004
+        ],
+        "count": 142,
+        "confidence": 0.2588354498873091,
+        "accuracy": 0.28169014084507044
+      },
+      {
+        "bin": [
+          0.30000000000000004,
+          0.4
+        ],
+        "count": 183,
+        "confidence": 0.34865719745356144,
+        "accuracy": 0.3879781420765027
+      },
+      {
+        "bin": [
+          0.4,
+          0.5
+        ],
+        "count": 150,
+        "confidence": 0.44711129596323873,
+        "accuracy": 0.4666666666666667
+      },
+      {
+        "bin": [
+          0.5,
+          0.6000000000000001
+        ],
+        "count": 86,
+        "confidence": 0.5423920096031114,
+        "accuracy": 0.6046511627906976
+      },
+      {
+        "bin": [
+          0.6000000000000001,
+          0.7000000000000001
+        ],
+        "count": 87,
+        "confidence": 0.6523709108856456,
+        "accuracy": 0.6896551724137931
+      },
+      {
+        "bin": [
+          0.7000000000000001,
+          0.8
+        ],
+        "count": 76,
+        "confidence": 0.7525900546491476,
+        "accuracy": 0.8157894736842105
+      },
+      {
+        "bin": [
+          0.8,
+          0.9
+        ],
+        "count": 93,
+        "confidence": 0.8504276541780126,
+        "accuracy": 0.8494623655913979
+      },
+      {
+        "bin": [
+          0.9,
+          1.0
+        ],
+        "count": 66,
+        "confidence": 0.9340981321989837,
+        "accuracy": 0.9242424242424242
+      }
+    ]
+  }
+}

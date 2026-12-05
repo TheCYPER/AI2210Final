@@ -1,0 +1,78 @@
+{
+  "run_id": "20261204-184746",
+  "mode": "holdout",
+  "model": "lgbm",
+  "params": {
+    "learning_rate": 0.05,
+    "num_leaves": 63,
+    "min_child_samples": 200,
+    "feature_fraction": 0.8,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "lambda_l2": 1.0,
+    "n_estimators": 3000,
+    "early_stopping_rounds": 50,
+    "log_every": 50
+  },
+  "feature_groups": [
+    "current",
+    "lags",
+    "time_gaps",
+    "time_since",
+    "sensor_rolling"
+  ],
+  "eval_prefix_len_range": [
+    90,
+    220
+  ],
+  "train_max_samples_per_seq": null,
+  "n_train_samples": 959058,
+  "fit_seconds": 287.3,
+  "train": {
+    "log_loss": 1.40807990937907,
+    "accuracy": 0.5351538461538462,
+    "top3_accuracy": 0.8115769230769231,
+    "n_samples": 26000
+  },
+  "val": {
+    "log_loss": 1.5110992852447707,
+    "accuracy": 0.517997240959063,
+    "top3_accuracy": 0.7782188105656034,
+    "n_samples": 118157
+  },
+  "model_report": {
+    "best_iteration": 256,
+    "top_gain_features": {
+      "numeric__since_RECOVERY": 0.1802,
+      "numeric__since_COOLING_FAULT": 0.0942,
+      "categorical__event_type_RECOVERY": 0.0677,
+      "numeric__since_TEMP_WARNING": 0.0622,
+      "numeric__since_LOAD_INCREASE": 0.0392,
+      "numeric__since_VIBRATION_WARNING": 0.0362,
+      "numeric__since_COMPONENT_REPLACED": 0.0362,
+      "numeric__since_COOLING_ACTIVATED": 0.0291,
+      "numeric__since_MAINTENANCE_CHECK": 0.0227,
+      "categorical__event_type_COOLING_FAULT": 0.0195,
+      "numeric__dt_mean_w20": 0.0185,
+      "numeric__since_EMERGENCY_STOP": 0.0178,
+      "categorical__event_lag_1_COOLING_FAULT": 0.0175,
+      "categorical__event_type_TEMP_WARNING": 0.0149,
+      "categorical__event_lag_1_RECOVERY": 0.0138,
+      "numeric__vibration_reading_dev": 0.0138,
+      "numeric__since_SENSOR_RESET": 0.0135,
+      "categorical__subsystem_General": 0.0113,
+      "categorical__event_lag_2_RECOVERY": 0.0104,
+      "numeric__since_CONTROL_ALERT": 0.0101,
+      "numeric__since_ROUTINE_CHECK": 0.0096,
+      "numeric__since_LOAD_DECREASE": 0.0082,
+      "numeric__vibration_probe_b_dev": 0.0074,
+      "categorical__event_type_COMPONENT_REPLACED": 0.007,
+      "numeric__coolant_flow": 0.0069,
+      "categorical__event_type_EMERGENCY_STOP": 0.0063,
+      "numeric__load_reading_dev": 0.0061,
+      "numeric__coolant_flow_dev": 0.006,
+      "numeric__vibration_reading": 0.0059,
+      "categorical__event_lag_2_COOLING_FAULT": 0.0058
+    }
+  }
+}

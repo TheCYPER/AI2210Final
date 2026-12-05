@@ -15,7 +15,7 @@ import torch.nn.functional as F
 from torch import nn
 
 from modeling.torch_base import TorchSequenceModel
-from modeling.torch_layers import StepEncoder, apply_rope, rope_tables
+from modeling.torch_layers import step_encoder_from_params, apply_rope, rope_tables
 
 
 class CausalSelfAttention(nn.Module):
@@ -57,9 +57,7 @@ class TransformerNet(nn.Module):
         d_model, n_heads, dropout = int(p["d_model"]), int(p["n_heads"]), float(p["dropout"])
         self.head_dim, self.rope_base = d_model // n_heads, float(p["rope_base"])
         self.use_rope = bool(p["rope"])
-        self.encoder = StepEncoder(
-            meta, d_model, int(p["event_dim"]), int(p["cat_dim"]), dropout, bool(p.get("event_only", False))
-        )
+        self.encoder = step_encoder_from_params(meta, d_model, dropout, p)
         self.blocks = nn.ModuleList(
             Block(d_model, n_heads, int(p["ff_mult"]), dropout) for _ in range(int(p["n_layers"]))
         )
