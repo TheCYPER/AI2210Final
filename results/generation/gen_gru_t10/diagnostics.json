@@ -1,0 +1,56 @@
+{
+  "run_id": "20261205-132237",
+  "mode": "generate",
+  "model": "gru",
+  "params": {
+    "window": 64,
+    "d_model": 128,
+    "hidden": 128,
+    "num_layers": 2,
+    "event_dim": 32,
+    "cat_dim": 8,
+    "dropout": 0.1,
+    "event_only": true
+  },
+  "feature_groups": [
+    "current"
+  ],
+  "eval_prefix_len_range": [
+    90,
+    220
+  ],
+  "train_max_samples_per_seq": null,
+  "settings": {
+    "prefix_len": 150,
+    "horizon": 30,
+    "n_prefixes": 200,
+    "samples_per_prefix": 10,
+    "temperature": 1.0,
+    "top_k": null,
+    "jsd_rows": 488
+  },
+  "generated_vs_real": {
+    "marginal_jsd": 0.00220615725387094,
+    "2gram_jsd": 0.01219644803585546,
+    "distinct_2": 0.031206896551724136,
+    "3gram_jsd": 0.09138497502195055,
+    "distinct_3": 0.17785714285714285,
+    "marginal_jsd_steps_1_10": 0.0016870726939299911,
+    "marginal_jsd_steps_11_20": 0.003372762140669782,
+    "marginal_jsd_steps_21_30": 0.004690844516234236,
+    "duplicate_rate": 0.0,
+    "nn_4gram_jaccard": 0.20966880711803515
+  },
+  "real_vs_real_floor": {
+    "marginal_jsd": 0.001928436260490548,
+    "2gram_jsd": 0.011949105751443971,
+    "distinct_2": 0.03258620689655172,
+    "3gram_jsd": 0.09359692551275609,
+    "distinct_3": 0.18303571428571427,
+    "marginal_jsd_steps_1_10": 0.002625336977496625,
+    "marginal_jsd_steps_11_20": 0.004577301638432913,
+    "marginal_jsd_steps_21_30": 0.005408074768970314,
+    "duplicate_rate": 0.0,
+    "nn_4gram_jaccard": 0.2069269624314728
+  }
+}

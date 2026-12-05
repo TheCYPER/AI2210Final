@@ -60,3 +60,15 @@ def test_top_k_restricts_support():
     model = _Fixed({}, n_classes=3).fit(None)
     out = sample_continuations(model, np.zeros((2, 1), dtype=int), 50, 3, np.random.default_rng(0), top_k=1)
     assert np.all(out == 0)
+
+
+def test_blockwise_marginal_jsd_detects_late_drift():
+    from generation.diagnostics import blockwise_marginal_jsd
+
+    real = np.zeros((4, 9), dtype=int)
+    drifting = real.copy()
+    drifting[:, 6:] = 1  # only the last third differs
+    out = blockwise_marginal_jsd(real, drifting, n_classes=2, n_blocks=3)
+    assert list(out) == ["marginal_jsd_steps_1_3", "marginal_jsd_steps_4_6", "marginal_jsd_steps_7_9"]
+    assert out["marginal_jsd_steps_1_3"] == pytest.approx(0.0)
+    assert out["marginal_jsd_steps_7_9"] > 0.5

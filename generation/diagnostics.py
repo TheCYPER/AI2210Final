@@ -101,6 +101,24 @@ def nearest_neighbour_jaccard(
     return float(jac.max(axis=1).mean())
 
 
+def blockwise_marginal_jsd(
+    real: np.ndarray, generated: np.ndarray, n_classes: int, n_blocks: int = 3
+) -> Dict[str, float]:
+    """Marginal JSD on consecutive blocks of the horizon (early / middle / late steps).
+
+    A generator that drifts away from real behaviour as it conditions on its own
+    samples shows a JSD that grows with the block index: a longer-range check.
+    """
+    real, generated = np.asarray(real), np.asarray(generated)
+    horizon = real.shape[1]
+    edges = np.linspace(0, horizon, n_blocks + 1).astype(int)
+    out: Dict[str, float] = {}
+    for i, (lo, hi) in enumerate(zip(edges[:-1], edges[1:])):
+        if hi > lo:
+            out[f"marginal_jsd_steps_{lo + 1}_{hi}"] = marginal_jsd(real[:, lo:hi], generated[:, lo:hi], n_classes)
+    return out
+
+
 def summarize(
     real: np.ndarray,
     generated: np.ndarray,
@@ -129,6 +147,7 @@ def summarize(
     for n in ngram_orders:
         out[f"{n}gram_jsd"] = ngram_jsd(real, jsd_set, n)
         out[f"distinct_{n}"] = distinct_n(size_matched, n)
+    out.update(blockwise_marginal_jsd(real, jsd_set, n_classes))
     out["duplicate_rate"] = duplicate_rate(generated)
     out[f"nn_{nn_ngram}gram_jaccard"] = nearest_neighbour_jaccard(flat, reference, nn_ngram)
     return out

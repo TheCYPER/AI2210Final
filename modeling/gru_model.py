@@ -9,7 +9,7 @@ Windows are left-padded, so the final position is always a real event.
 from torch import nn
 
 from modeling.torch_base import TorchSequenceModel
-from modeling.torch_layers import StepEncoder
+from modeling.torch_layers import step_encoder_from_params
 
 
 class GRUNet(nn.Module):
@@ -17,9 +17,7 @@ class GRUNet(nn.Module):
         super().__init__()
         d_model, hidden, layers = int(p["d_model"]), int(p["hidden"]), int(p["num_layers"])
         dropout = float(p["dropout"])
-        self.encoder = StepEncoder(
-            meta, d_model, int(p["event_dim"]), int(p["cat_dim"]), dropout, bool(p.get("event_only", False))
-        )
+        self.encoder = step_encoder_from_params(meta, d_model, dropout, p)
         self.gru = nn.GRU(d_model, hidden, num_layers=layers, batch_first=True, dropout=dropout if layers > 1 else 0.0)
         self.head = nn.Sequential(nn.LayerNorm(hidden), nn.Dropout(dropout), nn.Linear(hidden, n_classes))
 

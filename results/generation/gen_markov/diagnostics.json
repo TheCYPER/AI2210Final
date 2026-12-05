@@ -1,0 +1,50 @@
+{
+  "run_id": "20261205-103545",
+  "mode": "generate",
+  "model": "markov",
+  "params": {
+    "order": 1,
+    "alpha": 1.0
+  },
+  "feature_groups": [
+    "current"
+  ],
+  "eval_prefix_len_range": [
+    90,
+    220
+  ],
+  "train_max_samples_per_seq": null,
+  "settings": {
+    "prefix_len": 150,
+    "horizon": 30,
+    "n_prefixes": 200,
+    "samples_per_prefix": 10,
+    "temperature": 1.0,
+    "top_k": null,
+    "jsd_rows": 488
+  },
+  "generated_vs_real": {
+    "marginal_jsd": 0.0023226564790149295,
+    "2gram_jsd": 0.014141055511187285,
+    "distinct_2": 0.03327586206896552,
+    "3gram_jsd": 0.12562789622885318,
+    "distinct_3": 0.2,
+    "marginal_jsd_steps_1_10": 0.0036962481724970592,
+    "marginal_jsd_steps_11_20": 0.0062036823430598855,
+    "marginal_jsd_steps_21_30": 0.00285237863590119,
+    "duplicate_rate": 0.0,
+    "nn_4gram_jaccard": 0.15356834545009343
+  },
+  "real_vs_real_floor": {
+    "marginal_jsd": 0.001928436260490548,
+    "2gram_jsd": 0.011949105751443971,
+    "distinct_2": 0.03258620689655172,
+    "3gram_jsd": 0.09359692551275609,
+    "distinct_3": 0.18303571428571427,
+    "marginal_jsd_steps_1_10": 0.002625336977496625,
+    "marginal_jsd_steps_11_20": 0.004577301638432913,
+    "marginal_jsd_steps_21_30": 0.005408074768970314,
+    "duplicate_rate": 0.0,
+    "nn_4gram_jaccard": 0.2069269624314728
+  }
+}

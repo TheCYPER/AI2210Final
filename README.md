@@ -38,6 +38,22 @@ data/eventflow_test_labels.csv
 
 ## Reproduce
 
+Everything reported in the write-up is run by one script; each run is logged to
+`experiments.md` and its metrics JSON is kept in `results/<tag>.json`
+(`results/summary.md` is the combined table):
+
+```bash
+scripts/run_all.sh                       # all stages: baselines lgbm deep generate summary
+scripts/run_all.sh lgbm summary          # or pick stages
+scripts/run_all.sh deep_cv summary      # optional: 5-fold CV of the Transformer (~4 h on MPS)
+```
+
+Deep-model ablation switches (`--params`): `use_sensors`, `use_time_gap`,
+`use_categoricals` (each `false` drops one input group), `rope`, `window`,
+`event_only`. Generation settings: `--generation '{"temperature": 0.8, "top_k": 5}'`.
+
+Single runs:
+
 ```bash
 python main.py --mode eda                      # summary + plots -> outputs/eda/
 python main.py --mode train    --model logreg  # grouped 80/20 holdout

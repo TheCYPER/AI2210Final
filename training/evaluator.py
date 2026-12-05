@@ -13,6 +13,7 @@ from typing import Any, Dict
 import joblib
 import pandas as pd
 
+from analysis.error_analyzer import run_error_analysis
 from configs.config import Config
 from training.pipeline import fit_on_sequences, labels_for_test_prefixes, prepare_test, prepare_train
 from training.reporting import run_header, save_run
@@ -42,6 +43,13 @@ class Evaluator:
         save_run(cfg, result)
 
         model = cfg.models.model_type
+        # Final-model error analysis on the test set (reporting only, never used for selection).
+        run_error_analysis(
+            y_true=y_true,
+            y_proba=proba,
+            class_names=prepared.vocab.classes,
+            out_dir=f"{cfg.paths.analysis_dir}/test_{model}",
+        )
         predictions = pd.DataFrame(proba, columns=list(prepared.vocab.classes))
         predictions.insert(0, cfg.columns.sequence_id, test.sequence_ids)
         predictions.insert(1, "predicted_next_event", prepared.vocab.decode(proba.argmax(axis=1)))
