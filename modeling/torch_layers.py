@@ -1,7 +1,7 @@
 """Building blocks shared by the deep sequence models.
 
 StepEncoder turns every position of a window (event + side columns) into a
-d_model vector; GRU and Transformer differ only in how they mix positions.
+d_model vector; GRU, LSTM and Transformer differ only in how they mix positions.
 RoPE helpers implement rotary position embeddings for the Transformer.
 """
 
@@ -12,7 +12,7 @@ from torch import nn
 
 
 def step_encoder_from_params(meta, d_model: int, dropout: float, p: dict) -> "StepEncoder":
-    """Build a StepEncoder from a model's params dict (shared by GRU/Transformer)."""
+    """Build a StepEncoder from a model's params dict (shared by GRU/LSTM/Transformer)."""
     return StepEncoder(
         meta,
         d_model,

@@ -1,4 +1,4 @@
-"""GRU and causal Transformer: learning, causality, RoPE and event-only generation."""
+"""GRU, LSTM and causal Transformer: learning, causality, RoPE and event-only generation."""
 
 import numpy as np
 import pytest
@@ -11,6 +11,7 @@ from feature_engineering import FeatureContext, build_row_features  # noqa: E402
 from generation.rollout import sample_continuations  # noqa: E402
 from modeling import MODEL_REGISTRY, model_class  # noqa: E402
 from modeling.gru_model import GRUModel  # noqa: E402
+from modeling.lstm_model import LSTMModel  # noqa: E402
 from modeling.torch_layers import apply_rope, rope_tables  # noqa: E402
 from modeling.transformer_model import TransformerModel  # noqa: E402
 from representations import RepresentationContext, build_representation  # noqa: E402
@@ -21,7 +22,7 @@ TRAINING = TrainingConfig(device="cpu", batch_size=64, max_epochs=12, patience=3
 SMALL = {"window": 8, "d_model": 32, "event_dim": 16, "cat_dim": 4, "dropout": 0.0}
 GRU_PARAMS = {**SMALL, "hidden": 32, "num_layers": 1}
 TRANSFORMER_PARAMS = {**SMALL, "n_heads": 4, "n_layers": 2}
-MODELS = [(GRUModel, GRU_PARAMS), (TransformerModel, TRANSFORMER_PARAMS)]
+MODELS = [(GRUModel, GRU_PARAMS), (LSTMModel, GRU_PARAMS), (TransformerModel, TRANSFORMER_PARAMS)]
 
 
 @pytest.fixture
@@ -139,7 +140,7 @@ def test_rope_scores_depend_only_on_relative_offset():
 
 def test_deep_models_registered_with_config_defaults():
     config = Config()
-    for name in ("gru", "transformer"):
+    for name in ("gru", "lstm", "transformer"):
         assert name in MODEL_REGISTRY
         cls = model_class(name)
         assert cls.input_kind == "sequence" and cls.uses_validation
@@ -169,3 +170,15 @@ def test_ablation_switch_ignores_its_input_group(seq_data, switch):
         perturbed["cats"] = np.where(perturbed["cats"] > 0, 1, 0)
     base = model._predict_batches([batch])
     assert np.allclose(base, model._predict_batches([perturbed]), atol=1e-6)
+
+
+def test_lstm_is_the_gru_with_only_the_recurrent_cell_swapped(seq_data):
+    """Same encoder and head as the GRU, so a GRU-vs-LSTM comparison isolates the cell."""
+    vocab, train, _, _ = seq_data
+    training = TrainingConfig(device="cpu", max_epochs=1)
+    gru = GRUModel(GRU_PARAMS, vocab.size, training).build_network(train.meta)
+    lstm = LSTMModel(GRU_PARAMS, vocab.size, training).build_network(train.meta)
+    assert isinstance(lstm.lstm, torch.nn.LSTM) and isinstance(gru.gru, torch.nn.GRU)
+    count = lambda module: sum(p.numel() for p in module.parameters())  # noqa: E731
+    assert count(lstm.encoder) == count(gru.encoder) and count(lstm.head) == count(gru.head)
+    assert count(lstm.lstm) * 3 == count(gru.gru) * 4  # 4 gate blocks vs 3, same sizes

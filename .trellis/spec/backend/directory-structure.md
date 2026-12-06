@@ -27,6 +27,12 @@ data_loading/
   vocab.py                 EventVocab: event name <-> class id
   samples.py               SampleSet = cutoff rows into a shared frame (never copies data)
   splits.py                grouped holdout / k-fold over sequence_id
+data_exploration/
+  eda.py                   run_eda(): eda_summary.json + eda_detail.json + figures in outputs/eda/
+  table.py                 EventTable: sorted training rows as aligned arrays (next event, gap, eval cutoffs)
+  info.py                  entropy / conditional mutual information with a shuffled baseline
+  structure.py history.py columns.py shift.py   the analyses (pure functions -> JSON-safe dicts)
+  plots.py                 the only module that imports matplotlib
 feature_engineering/
   row_features.py          causal feature groups + FEATURE_GROUPS registry
 representations/
@@ -37,14 +43,17 @@ modeling/
   base_model.py            BaseModel contract (+ can_generate, report hooks)
   torch_base.py            TorchSequenceModel: shared training loop, event-only generation
   torch_layers.py          StepEncoder (per-position embedding) + RoPE helpers
-  <name>_model.py          one model per file: markov, logreg, lgbm, gru, transformer, ...
+  <name>_model.py          one model per file: markov, logreg, lgbm, gru, lstm, transformer, ...
   __init__.py              MODEL_REGISTRY (+ lazily imported LAZY_MODELS) + model_factory
 training/
   pipeline.py              prepare data once, fit_pipeline(), sample builders (shared by all modes)
   trainer.py               holdout | cross_validator.py: grouped k-fold | evaluator.py: final test
   reporting.py             run_header() + save_run() -> outputs/metrics/*.json
+  predictions.py           prediction files: holdout_<name>.npz (train), test_<name>.csv (evaluate)
 hyperparameter_tuning/     Optuna (minimise log loss)
 generation/                rollout.py (sampling), diagnostics.py (metrics), runner.py
+ensembling/                weights.py (mixture weights by EM, cross-fitting), runner.py (blend, blend_test);
+                           reads prediction files only, never models
 analysis/                  error analysis on OOF predictions
 scripts/log_experiment.py  append a run to experiments.md
 tests/                     pytest on synthetic data (conftest.py builds it;

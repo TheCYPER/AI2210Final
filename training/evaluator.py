@@ -11,11 +11,11 @@ import logging
 from typing import Any, Dict
 
 import joblib
-import pandas as pd
 
 from analysis.error_analyzer import run_error_analysis
 from configs.config import Config
 from training.pipeline import fit_on_sequences, labels_for_test_prefixes, prepare_test, prepare_train
+from training.predictions import predictions_path, run_fingerprint, save_test_predictions
 from training.reporting import run_header, save_run
 from utils.metrics import compute_metrics
 
@@ -50,11 +50,14 @@ class Evaluator:
             class_names=prepared.vocab.classes,
             out_dir=f"{cfg.paths.analysis_dir}/test_{model}",
         )
-        predictions = pd.DataFrame(proba, columns=list(prepared.vocab.classes))
-        predictions.insert(0, cfg.columns.sequence_id, test.sequence_ids)
-        predictions.insert(1, "predicted_next_event", prepared.vocab.decode(proba.argmax(axis=1)))
-        pred_path = f"{cfg.paths.predictions_dir}/test_{model}.csv"
-        predictions.to_csv(pred_path, index=False)
+        pred_path = save_test_predictions(
+            predictions_path(cfg, "test", cfg.prediction_name()),
+            test.sequence_ids,
+            proba,
+            prepared.vocab.classes,
+            cfg.columns.sequence_id,
+            run_fingerprint(cfg),
+        )
         joblib.dump(fitted, f"{cfg.paths.models_dir}/final_{model}.joblib")
         logger.info("Test predictions saved to %s", pred_path)
         return result

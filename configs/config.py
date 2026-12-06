@@ -207,6 +207,17 @@ def _default_model_params() -> Dict[str, Dict[str, Any]]:
             "dropout": 0.1,
             "event_only": False,
         },
+        # Same sizes as the GRU on purpose: the pair differs only in the recurrent cell.
+        "lstm": {
+            "window": 64,
+            "d_model": 128,
+            "hidden": 128,
+            "num_layers": 2,
+            "event_dim": 32,
+            "cat_dim": 8,
+            "dropout": 0.1,
+            "event_only": False,
+        },
         "transformer": {
             "window": 64,
             "d_model": 128,
@@ -256,6 +267,13 @@ def _default_search_spaces() -> Dict[str, Dict[str, Tuple[Any, ...]]]:
             "dropout": ("float", 0.0, 0.3),
             "lr": ("log_float", 3e-4, 3e-3),
         },
+        "lstm": {
+            "window": ("categorical", [32, 64, 128]),
+            "hidden": ("categorical", [64, 128, 256]),
+            "num_layers": ("int", 1, 3),
+            "dropout": ("float", 0.0, 0.3),
+            "lr": ("log_float", 3e-4, 3e-3),
+        },
         "transformer": {
             "window": ("categorical", [32, 64, 128]),
             "d_model": ("categorical", [64, 128, 192]),
@@ -294,6 +312,51 @@ class GenerationConfig:
 
 
 @dataclass(frozen=True)
+class EDAConfig:
+    """Detailed data exploration (data_exploration/).
+
+    It reads the training rows and the test *prefixes* only, never the test
+    labels. Information estimates are plug-in conditional mutual information in
+    nats, each reported next to a shuffled baseline.
+    """
+
+    position_bucket: int = 10  # rows per bucket of the position profile
+    early_rows: int = 30  # "start of a log" in the early-vs-late transition comparison
+    # How far back a single past event still helps; lags reaching before the first
+    # row of the shortest evaluated prefix are skipped.
+    lags: Tuple[int, ...] = (1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 80)
+    seen_windows: Tuple[int, ...] = (4, 8, 16, 32, 64, 128)
+    n_bins: int = 10  # quantile bins for continuous columns
+    shuffle_reps: int = 3  # shuffled baselines averaged per information estimate
+    spike_std: float = 6.0  # a reading further than this from its column mean is a spike
+    autocorr_lags: Tuple[int, ...] = (1, 5, 20)
+    # Per-sequence tendencies: class share in rows [a, b) vs rows >= b of the same log.
+    half_split: Tuple[int, int] = (30, 110)
+    half_min_rows: int = 30
+    gap_bin_width: float = 0.25
+    top_pairs: int = 12  # most correlated numeric column pairs kept in the report
+    max_levels: int = 20  # category values listed per column (most common first)
+    seed: int = 2210
+
+
+@dataclass(frozen=True)
+class EnsembleConfig:
+    """Blend of saved prediction files (ensembling/).
+
+    `models` are prediction-file names: holdout_<name>.npz from --mode train and
+    test_<name>.csv from --mode evaluate. A name is the model type unless the
+    run set `member_name` (CLI --tag), which lets several runs of one model
+    type (other seeds, other windows) be blended.
+    """
+
+    models: Tuple[str, ...] = ("transformer", "gru", "lgbm")
+    member_name: Optional[str] = None
+    # Grouped folds over validation sequences for the cross-fitted blend score.
+    n_folds: int = 5
+    seed: int = 2210
+
+
+@dataclass(frozen=True)
 class Config:
     """Top-level configuration aggregating all sub-configs."""
 
@@ -307,6 +370,12 @@ class Config:
     models: ModelConfig = field(default_factory=ModelConfig)
     tuning: TuningConfig = field(default_factory=TuningConfig)
     generation: GenerationConfig = field(default_factory=GenerationConfig)
+    ensemble: EnsembleConfig = field(default_factory=EnsembleConfig)
+    eda: EDAConfig = field(default_factory=EDAConfig)
+
+    def prediction_name(self) -> str:
+        """Name under which this run's prediction files are saved."""
+        return self.ensemble.member_name or self.models.model_type
 
     def model_params(self, model_type: Optional[str] = None) -> Dict[str, Any]:
         """Return a copy of a model's params (default: the active model)."""

@@ -10,7 +10,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
 # ablation tag prefix -> reference tag
-REFERENCES = {"lgbm_minus_": "lgbm_full_holdout", "tf_": "tf_holdout"}
+REFERENCES = {
+    "lgbm_minus_": "lgbm_full_holdout",
+    "tf_": "tf_holdout",
+    "gru_window": "gru_holdout",
+    "lstm_window": "lstm_holdout",
+    # window study rerun on the DANA cluster: compare only with the window-64 run on the same hardware
+    "dana_tf_": "dana_tf_w64",
+    "dana_gru_": "dana_gru_w64",
+    "dana_lstm_": "dana_lstm_w64",
+}
 
 
 def score(run: dict):
