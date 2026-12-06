@@ -152,8 +152,10 @@ below about 0.004 between two single runs as noise. Pooled over the five folds
 the Transformer beats the GRU by 0.0199 (paired 95% CI 0.0190–0.0209, bootstrap
 over sequences) and the LSTM beats the GRU by 0.0013 (0.0006–0.0020).
 
-A longer window does not help: with 128 or 220 rows instead of 64 no model
-improves (`dana_*_w*` and `*_window128` in [`results/summary.md`](results/summary.md)).
+A longer window does not help: on one GPU, 128 and 220 rows move no model by
+more than 0.0026 in either direction (GRU and LSTM stay within 0.0005). The one
+gain seen on MPS, the LSTM at 128 rows (-0.0026), is not reproduced on the GPU
+(+0.0005). See `dana_*_w*` and `*_window128` in [`results/summary.md`](results/summary.md).
 
 The test set has 900 prefixes, so one test score has a standard
 error of about 0.04: rank models on holdout and CV. Ablations and generation
