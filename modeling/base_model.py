@@ -1,7 +1,7 @@
 """Abstract base class shared by every model."""
 
 from abc import ABC, abstractmethod
-from typing import Any, ClassVar, Dict, Optional
+from typing import Any, Callable, ClassVar, Dict, Optional
 
 import numpy as np
 
@@ -50,6 +50,9 @@ class BaseModel(ABC):
         self.n_classes = n_classes
         self.training = training or TrainingConfig()
         self.is_fitted_ = False
+        # Iterative models call this after every epoch with (epoch, early-stopping-set log loss).
+        # It may raise to abort the fit; the tuner uses it to prune a trial between epochs.
+        self.epoch_callback: Optional[Callable[[int, float], None]] = None
 
     @abstractmethod
     def fit(self, train, val=None) -> "BaseModel":

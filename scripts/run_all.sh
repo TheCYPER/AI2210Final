@@ -115,6 +115,18 @@ stage_deep() {
     -- --mode train --model gru --params '{"window": 128}' --tag gru_window128
   run lstm_window128     "Longer context: does a 128-row window beat 64?" "lstm window -> 128" \
     -- --mode train --model lstm --params '{"window": 128}' --tag lstm_window128
+  # Shorter context between the two measured points (16 hurts, 64 is the default).
+  run tf_window32        "How short can the window be before it hurts?" "transformer window -> 32" \
+    -- --mode train --model transformer ${tuned[@]+"${tuned[@]}"} --params '{"window": 32}' --tag tf_window32
+  run gru_window32       "How short can the window be before it hurts?" "gru window -> 32" \
+    -- --mode train --model gru --params '{"window": 32}' --tag gru_window32
+  run lstm_window32      "How short can the window be before it hurts?" "lstm window -> 32" \
+    -- --mode train --model lstm --params '{"window": 32}' --tag lstm_window32
+  # Recurrent readout: let the head read every position, not only the last state.
+  run gru_attn_readout   "A recurrent model squeezes the window through its last state; an attention readout over all positions removes that bottleneck" \
+    "gru readout last -> attn" -- --mode train --model gru --params '{"readout": "attn"}' --tag gru_attn_readout
+  run lstm_attn_readout  "A recurrent model squeezes the window through its last state; an attention readout over all positions removes that bottleneck" \
+    "lstm readout last -> attn" -- --mode train --model lstm --params '{"readout": "attn"}' --tag lstm_attn_readout
   run tf_no_rope         "Ablation: RoPE positional information" "transformer rope=false" \
     -- --mode train --model transformer ${tuned[@]+"${tuned[@]}"} --params '{"rope": false}' --tag tf_no_rope
   run tf_event_only      "Events only (no side columns): what do measurements add?" "transformer event_only" \

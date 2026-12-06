@@ -246,6 +246,22 @@ class ModelConfig:
     params: Dict[str, Dict[str, Any]] = field(default_factory=_default_model_params)
 
 
+def _recurrent_search_space() -> Dict[str, Tuple[Any, ...]]:
+    """Shared by GRU and LSTM, so the two are tuned over the same choices.
+
+    The batch size is left out on purpose: it changes how much one epoch learns, and
+    pruning compares trials epoch by epoch.
+    """
+    return {
+        "hidden": ("categorical", [96, 128, 192, 256, 384]),
+        "num_layers": ("int", 1, 3),
+        "dropout": ("float", 0.0, 0.4),
+        "lr": ("log_float", 3e-4, 3e-3),
+        "weight_decay": ("log_float", 1e-5, 1e-2),
+        "readout": ("categorical", ["last", "attn"]),
+    }
+
+
 def _default_search_spaces() -> Dict[str, Dict[str, Tuple[Any, ...]]]:
     # (kind, low, high) with kind in {"int", "float", "log_float"} or
     # ("categorical", [choices]).
@@ -260,28 +276,24 @@ def _default_search_spaces() -> Dict[str, Dict[str, Tuple[Any, ...]]]:
             "feature_fraction": ("float", 0.4, 1.0),
             "lambda_l2": ("log_float", 1e-3, 10.0),
         },
-        "gru": {
-            "window": ("categorical", [32, 64, 128]),
-            "hidden": ("categorical", [64, 128, 256]),
-            "num_layers": ("int", 1, 3),
-            "dropout": ("float", 0.0, 0.3),
-            "lr": ("log_float", 3e-4, 3e-3),
-        },
-        "lstm": {
-            "window": ("categorical", [32, 64, 128]),
-            "hidden": ("categorical", [64, 128, 256]),
-            "num_layers": ("int", 1, 3),
-            "dropout": ("float", 0.0, 0.3),
-            "lr": ("log_float", 3e-4, 3e-3),
-        },
+        # Deep models: the window stays at 64 (experiments.md rows 50-60: 128 and 220 rows gain
+        # nothing and cost more), so the budget goes to capacity, regularisation and the optimiser.
+        "gru": _recurrent_search_space(),
+        "lstm": _recurrent_search_space(),
         "transformer": {
-            "window": ("categorical", [32, 64, 128]),
-            "d_model": ("categorical", [64, 128, 192]),
+            "d_model": ("categorical", [96, 128, 192]),  # every size splits into 4 or 8 heads of even width
+            "n_heads": ("categorical", [4, 8]),
             "n_layers": ("int", 2, 4),
+            "ff_mult": ("categorical", [2, 4]),
             "dropout": ("float", 0.0, 0.3),
-            "lr": ("log_float", 3e-4, 3e-3),
+            "lr": ("log_float", 3e-4, 2e-3),
+            "weight_decay": ("log_float", 1e-5, 1e-2),
         },
     }
+
+
+TUNING_SAMPLERS: Tuple[str, ...] = ("tpe", "random", "gp")
+TUNING_PRUNERS: Tuple[str, ...] = ("none", "median", "hyperband")
 
 
 @dataclass(frozen=True)
@@ -289,6 +301,13 @@ class TuningConfig:
     n_trials: int = 30
     timeout: Optional[int] = None
     use_cv: bool = False  # False = single grouped holdout (faster)
+    sampler: str = "tpe"  # tpe | random | gp  (hyperparameter_tuning/tuner.py)
+    pruner: str = "median"  # none | median | hyperband
+    # Steps every trial is granted before it can be pruned: epochs of a deep model on a
+    # single split, folds with use_cv. Too few and pruning keeps whatever learns fastest
+    # (a high learning rate), not what ends best.
+    pruner_min_steps: int = 5
+    name: Optional[str] = None  # results go to tune_<name>.json (default: the model name)
     search_spaces: Dict[str, Dict[str, Tuple[Any, ...]]] = field(
         default_factory=_default_search_spaces
     )

@@ -2,10 +2,11 @@
 
 StepEncoder turns every position of a window (event + side columns) into a
 d_model vector; GRU, LSTM and Transformer differ only in how they mix positions.
+AttentionReadout is an optional way for the recurrent models to summarise a window.
 RoPE helpers implement rotary position embeddings for the Transformer.
 """
 
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 import torch
 from torch import nn
@@ -81,6 +82,39 @@ class StepEncoder(nn.Module):
             parts.append(batch["log_dt"].unsqueeze(-1))
         x = torch.cat(parts, dim=-1) * mask.unsqueeze(-1)  # padded slots carry no content
         return self.proj(x)
+
+
+READOUTS = ("last", "attn")
+
+
+class AttentionReadout(nn.Module):
+    """Summarise the outputs of all W positions next to the last one -> (B, 2 * dim).
+
+    With the plain `last` readout a recurrent model must carry everything it
+    wants to use through its state, step by step. Here one learned scoring
+    vector weighs every real position (padding gets weight 0) and the weighted
+    mean of the outputs is appended to the last output, so the head can also
+    read any earlier position directly.
+    """
+
+    def __init__(self, dim: int):
+        super().__init__()
+        self.score = nn.Linear(dim, 1)
+
+    def forward(self, out: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        scores = self.score(out).squeeze(-1).masked_fill(~mask, float("-inf"))  # the last position is always real
+        weights = torch.softmax(scores, dim=-1).unsqueeze(-1)
+        pooled = (torch.where(mask.unsqueeze(-1), out, torch.zeros_like(out)) * weights).sum(dim=1)
+        return torch.cat([out[:, -1], pooled], dim=-1)
+
+
+def build_readout(name: str, dim: int) -> Tuple[Optional[nn.Module], int]:
+    """(module, width of its output) for a recurrent model; `last` needs no module and no weights."""
+    if name == "last":
+        return None, dim
+    if name == "attn":
+        return AttentionReadout(dim), 2 * dim
+    raise ValueError(f"Unknown readout '{name}'; choose one of {READOUTS}")
 
 
 def rope_tables(length: int, head_dim: int, base: float, device) -> Tuple[torch.Tensor, torch.Tensor]:

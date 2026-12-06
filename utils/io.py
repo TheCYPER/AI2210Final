@@ -35,7 +35,10 @@ def _to_jsonable(value: Any) -> Any:
 def save_json(data: Dict[str, Any], path: str) -> str:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(_to_jsonable(data), indent=2, ensure_ascii=False))
+    # Write next to the target, then swap: a reader (or a killed run) never sees half a file.
+    partial = target.with_name(target.name + ".partial")
+    partial.write_text(json.dumps(_to_jsonable(data), indent=2, ensure_ascii=False))
+    partial.replace(target)
     return str(target)
 
 

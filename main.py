@@ -24,6 +24,8 @@ from dataclasses import replace
 from pathlib import Path
 
 from configs import Config
+from configs.config import TUNING_PRUNERS as PRUNERS
+from configs.config import TUNING_SAMPLERS as SAMPLERS
 from utils.io import load_json
 from utils.logger import setup_logger
 
@@ -43,11 +45,14 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--apply_tune_results", default=None, help="Path to a tune_<model>.json; merges best_params")
     parser.add_argument("--generation", default=None, help='JSON dict of GenerationConfig overrides, e.g. \'{"temperature": 0.8}\'')
     parser.add_argument("--trials", type=int, default=None, help="Optuna trials for --mode tune")
+    parser.add_argument("--sampler", default=None, choices=SAMPLERS, help="How --mode tune picks the next trial")
+    parser.add_argument("--pruner", default=None, choices=PRUNERS, help="Whether --mode tune stops trials that fall behind")
+    parser.add_argument("--pruner_min_steps", type=int, default=None, help="Epochs (or CV folds) every trial gets before it can be pruned")
     parser.add_argument("--models", default=None, help="Comma-separated prediction names to blend (--mode blend)")
     parser.add_argument(
         "--tag",
         default=None,
-        help="Save this run's prediction files under this name instead of the model name (to blend several runs of one model)",
+        help="Save this run's prediction files (or, with --mode tune, tune_<tag>.json) under this name instead of the model name",
     )
     return parser.parse_args(argv)
 
@@ -77,6 +82,14 @@ def build_config(args: argparse.Namespace) -> Config:
         config = config.with_feature_groups(tuple(g.strip() for g in args.features.split(",") if g.strip()))
     if args.trials is not None:
         config = replace(config, tuning=replace(config.tuning, n_trials=args.trials))
+    if args.sampler is not None:
+        config = replace(config, tuning=replace(config.tuning, sampler=args.sampler))
+    if args.pruner is not None:
+        config = replace(config, tuning=replace(config.tuning, pruner=args.pruner))
+    if args.pruner_min_steps is not None:
+        if args.pruner_min_steps < 1:
+            raise SystemExit(f"--pruner_min_steps must be at least 1, got {args.pruner_min_steps}")
+        config = replace(config, tuning=replace(config.tuning, pruner_min_steps=args.pruner_min_steps))
     if args.models:
         members = tuple(m.strip() for m in args.models.split(",") if m.strip())
         config = replace(config, ensemble=replace(config.ensemble, models=members))
@@ -88,6 +101,8 @@ def build_config(args: argparse.Namespace) -> Config:
                 f"--tag must use letters, digits, '_', '-' or '.' and cannot be '{BLEND_NAME}', got '{args.tag}'"
             )
         config = replace(config, ensemble=replace(config.ensemble, member_name=args.tag))
+        if args.mode == "tune":
+            config = replace(config, tuning=replace(config.tuning, name=args.tag))
     return config
 
 

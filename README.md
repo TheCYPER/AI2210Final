@@ -50,7 +50,9 @@ scripts/run_all.sh deep_cv summary      # optional: 5-fold CV of Transformer, GR
 
 Deep-model ablation switches (`--params`): `use_sensors`, `use_time_gap`,
 `use_categoricals` (each `false` drops one input group), `rope`, `window`,
-`event_only`. Generation settings: `--generation '{"temperature": 0.8, "top_k": 5}'`.
+`event_only`. GRU and LSTM also take `readout` (`last` = final state only, the
+default; `attn` = final state plus an attention-weighted mean of every
+position). Generation settings: `--generation '{"temperature": 0.8, "top_k": 5}'`.
 
 Single runs:
 
@@ -83,6 +85,19 @@ stage reproduces the blend of the three final models.
 Useful overrides: `--params '{"order": 2}'` (deep models also accept any
 training setting, e.g. `'{"lr": 3e-4, "window": 128}'`), `--features current,lags,time_gaps`,
 `--apply_tune_results outputs/metrics/tune_markov.json`.
+
+Tuning (`--mode tune`, search spaces in `TuningConfig.search_spaces`) separates
+two choices. `--sampler` decides which configuration to try next: `random`,
+`tpe` (default) or `gp` (Gaussian-process Bayesian optimisation). `--pruner`
+decides whether a trial that falls behind is stopped: `none`, `median`
+(default) or `hyperband` (successive halving); `--pruner_min_steps` (default 5)
+is how many epochs every trial gets first. A deep model reports the log
+loss of its early-stopping set after every epoch, so it can be pruned between
+epochs while the holdout split is only used for the trial's final score.
+`--tag NAME` writes `outputs/metrics/tune_NAME.json`, which is rewritten after
+every trial and records each trial's parameters, score, state, epochs and
+seconds, e.g.
+`python main.py --mode tune --model gru --trials 30 --sampler tpe --pruner hyperband --tag gru_tpe_hb`.
 
 Every run writes `outputs/metrics/<mode>_<model>.json` and `latest.json`;
 `python scripts/log_experiment.py --hypothesis ... --change ...` appends the

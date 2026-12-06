@@ -12,7 +12,7 @@ from generation.rollout import sample_continuations  # noqa: E402
 from modeling import MODEL_REGISTRY, model_class  # noqa: E402
 from modeling.gru_model import GRUModel  # noqa: E402
 from modeling.lstm_model import LSTMModel  # noqa: E402
-from modeling.torch_layers import apply_rope, rope_tables  # noqa: E402
+from modeling.torch_layers import AttentionReadout, apply_rope, rope_tables, step_encoder_from_params  # noqa: E402
 from modeling.transformer_model import TransformerModel  # noqa: E402
 from representations import RepresentationContext, build_representation  # noqa: E402
 from utils.metrics import log_loss  # noqa: E402
@@ -22,7 +22,14 @@ TRAINING = TrainingConfig(device="cpu", batch_size=64, max_epochs=12, patience=3
 SMALL = {"window": 8, "d_model": 32, "event_dim": 16, "cat_dim": 4, "dropout": 0.0}
 GRU_PARAMS = {**SMALL, "hidden": 32, "num_layers": 1}
 TRANSFORMER_PARAMS = {**SMALL, "n_heads": 4, "n_layers": 2}
-MODELS = [(GRUModel, GRU_PARAMS), (LSTMModel, GRU_PARAMS), (TransformerModel, TRANSFORMER_PARAMS)]
+ATTN_PARAMS = {**GRU_PARAMS, "readout": "attn"}
+MODELS = [
+    (GRUModel, GRU_PARAMS),
+    (LSTMModel, GRU_PARAMS),
+    (TransformerModel, TRANSFORMER_PARAMS),
+    (GRUModel, ATTN_PARAMS),
+    (LSTMModel, ATTN_PARAMS),
+]
 
 
 @pytest.fixture
@@ -182,3 +189,59 @@ def test_lstm_is_the_gru_with_only_the_recurrent_cell_swapped(seq_data):
     count = lambda module: sum(p.numel() for p in module.parameters())  # noqa: E731
     assert count(lstm.encoder) == count(gru.encoder) and count(lstm.head) == count(gru.head)
     assert count(lstm.lstm) * 3 == count(gru.gru) * 4  # 4 gate blocks vs 3, same sizes
+
+
+@pytest.mark.parametrize("cls,cell,attr", [(GRUModel, torch.nn.GRU, "gru"), (LSTMModel, torch.nn.LSTM, "lstm")])
+def test_default_readout_builds_the_network_exactly_as_before_the_option_existed(seq_data, cls, cell, attr):
+    """Logged runs must stay reproducible: same modules, created in the same order, from the same random draws."""
+    vocab, train, _, _ = seq_data
+    p = {**cls.DEFAULTS, **GRU_PARAMS, "num_layers": 2, "dropout": 0.1}
+    d_model, hidden = p["d_model"], p["hidden"]
+
+    torch.manual_seed(0)  # the network as it was written before `readout` was added
+    old_encoder = step_encoder_from_params(train.meta, d_model, p["dropout"], p)
+    old_rnn = cell(d_model, hidden, num_layers=2, batch_first=True, dropout=p["dropout"])
+    old_head = torch.nn.Sequential(
+        torch.nn.LayerNorm(hidden), torch.nn.Dropout(p["dropout"]), torch.nn.Linear(hidden, vocab.size)
+    )
+    expected = {
+        **{f"encoder.{k}": v for k, v in old_encoder.state_dict().items()},
+        **{f"{attr}.{k}": v for k, v in old_rnn.state_dict().items()},
+        **{f"head.{k}": v for k, v in old_head.state_dict().items()},
+    }
+    for params in (p, {**p, "readout": "last"}):
+        torch.manual_seed(0)
+        built = cls(params, vocab.size, TRAINING).build_network(train.meta).state_dict()
+        assert built.keys() == expected.keys()  # in particular: no readout weights
+        assert all(torch.equal(built[k], expected[k]) for k in expected)
+
+
+@pytest.mark.parametrize("cls", [GRUModel, LSTMModel])
+def test_attention_readout_doubles_the_head_input(seq_data, cls):
+    vocab, train, _, _ = seq_data
+    hidden = GRU_PARAMS["hidden"]
+    last = cls(GRU_PARAMS, vocab.size, TRAINING).build_network(train.meta)
+    attn = cls(ATTN_PARAMS, vocab.size, TRAINING).build_network(train.meta)
+    assert last.head[-1].in_features == hidden and attn.head[-1].in_features == 2 * hidden
+    count = lambda net: sum(p.numel() for p in net.parameters())  # noqa: E731
+    # one scoring vector (+bias), and a LayerNorm and Linear that read 2*hidden instead of hidden
+    assert count(attn) - count(last) == (hidden + 1) + 2 * hidden + hidden * vocab.size
+
+
+def test_attention_readout_ignores_padded_positions():
+    torch.manual_seed(0)
+    readout = AttentionReadout(6)
+    out = torch.randn(3, 5, 6)
+    mask = torch.tensor([[False, False, True, True, True], [True] * 5, [False, False, False, False, True]])
+    changed = out.clone()
+    changed[~mask] = 100.0  # whatever sits in the padding must not matter
+    assert torch.allclose(readout(out, mask), readout(changed, mask))
+    summary = readout(out, mask)
+    assert summary.shape == (3, 12) and torch.equal(summary[:, :6], out[:, -1])
+    assert torch.allclose(summary[2, 6:], out[2, -1])  # one real row: its pooled half is that row
+
+
+def test_unknown_readout_is_rejected(seq_data):
+    vocab, train, _, _ = seq_data
+    with pytest.raises(ValueError, match="readout"):
+        GRUModel({**GRU_PARAMS, "readout": "mean"}, vocab.size, TRAINING).build_network(train.meta)

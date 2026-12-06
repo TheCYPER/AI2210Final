@@ -130,6 +130,8 @@ class TorchSequenceModel(BaseModel):
             val_loss = log_loss(val.y, self._predict(val))
             history.append({"epoch": epoch + 1, "train_loss": train_loss, "val_log_loss": val_loss})
             logger.info("epoch %d train_loss=%.4f val_log_loss=%.4f", epoch + 1, train_loss, val_loss)
+            if self.epoch_callback is not None:
+                self.epoch_callback(epoch + 1, val_loss)
             if val_loss < best - 1e-4:
                 best, best_state, bad_epochs = val_loss, copy.deepcopy(net.state_dict()), 0
             else:
@@ -209,6 +211,7 @@ class TorchSequenceModel(BaseModel):
     def __getstate__(self) -> Dict[str, Any]:
         """Pickle (joblib.dump) a CPU copy so artefacts load on any machine."""
         state = self.__dict__.copy()
+        state["epoch_callback"] = None  # a live callback (e.g. an Optuna trial) is not part of the model
         if state.get("net_") is not None:
             import torch
 

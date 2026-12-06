@@ -15,6 +15,8 @@ REFERENCES = {
     "tf_": "tf_holdout",
     "gru_window": "gru_holdout",
     "lstm_window": "lstm_holdout",
+    "gru_attn": "gru_holdout",
+    "lstm_attn": "lstm_holdout",
     # window study rerun on the DANA cluster: compare only with the window-64 run on the same hardware
     "dana_tf_": "dana_tf_w64",
     "dana_gru_": "dana_gru_w64",

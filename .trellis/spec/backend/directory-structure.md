@@ -50,7 +50,7 @@ training/
   trainer.py               holdout | cross_validator.py: grouped k-fold | evaluator.py: final test
   reporting.py             run_header() + save_run() -> outputs/metrics/*.json
   predictions.py           prediction files: holdout_<name>.npz (train), test_<name>.csv (evaluate)
-hyperparameter_tuning/     Optuna (minimise log loss)
+hyperparameter_tuning/     Optuna (minimise log loss); sampler tpe|random|gp, pruner none|median|hyperband
 generation/                rollout.py (sampling), diagnostics.py (metrics), runner.py
 ensembling/                weights.py (mixture weights by EM, cross-fitting), runner.py (blend, blend_test);
                            reads prediction files only, never models
