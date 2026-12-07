@@ -146,6 +146,9 @@ class FeatureConfig:
     groups: Tuple[str, ...] = ("current",)
     lag_k: int = 3
     window: int = 20
+    # Windows of the "multi_window_counts" group: class shares over a short and a long
+    # stretch of history next to the 20 rows of "window_counts".
+    count_windows: Tuple[int, ...] = (5, 10, 40)
 
 
 @dataclass(frozen=True)
@@ -170,6 +173,8 @@ class TrainingConfig:
     lr: float = 1e-3
     weight_decay: float = 1e-4
     grad_clip: float = 1.0
+    # constant | cosine (half a cosine over max_epochs) | plateau (halve after two epochs without improvement)
+    lr_schedule: str = "constant"
     # Models that early-stop hold out this fraction of their *training*
     # sequences as a stopping set, so the reported validation set is untouched.
     early_stopping_fraction: float = 0.1
@@ -414,3 +419,16 @@ class Config:
 
     def with_feature_groups(self, groups: Tuple[str, ...]) -> "Config":
         return replace(self, features=replace(self.features, groups=tuple(groups)))
+
+    def changed_feature_params(self) -> Dict[str, Any]:
+        """Feature settings other than the groups, only where they differ from the defaults.
+
+        Run files and prediction files record this instead of every setting, so the
+        ones saved before these settings could be changed still describe a default run.
+        """
+        defaults = FeatureConfig()
+        return {
+            name: getattr(self.features, name)
+            for name in ("lag_k", "window", "count_windows")
+            if getattr(self.features, name) != getattr(defaults, name)
+        }

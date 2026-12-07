@@ -11,7 +11,7 @@ therefore isolates one question: does the extra cell state help on this data?
 from torch import nn
 
 from modeling.torch_base import TorchSequenceModel
-from modeling.torch_layers import build_readout, step_encoder_from_params
+from modeling.torch_layers import add_rows_back, build_readout, rows_back_embedding, step_encoder_from_params
 
 
 class LSTMNet(nn.Module):
@@ -24,9 +24,12 @@ class LSTMNet(nn.Module):
         # `readout: last` (default) adds no weights, so the default network is built exactly as before.
         self.readout, width = build_readout(str(p.get("readout", "last")), hidden)
         self.head = nn.Sequential(nn.LayerNorm(width), nn.Dropout(dropout), nn.Linear(width, n_classes))
+        # `position: learned` (created last, and only when asked for, so the default network is unchanged).
+        self.pos_emb = rows_back_embedding(p, d_model)
 
     def forward(self, batch):
-        out, _ = self.lstm(self.encoder(batch))  # (h_n, c_n) unused: the last output is h at the cutoff
+        x = add_rows_back(self.encoder(batch), self.pos_emb, batch["mask"])
+        out, _ = self.lstm(x)  # (h_n, c_n) unused: the last output is h at the cutoff
         return self.head(out[:, -1] if self.readout is None else self.readout(out, batch["mask"]))
 
 

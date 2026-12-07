@@ -51,3 +51,36 @@ def test_cli_builds_config_without_mutation():
     assert cfg.model_params()["order"] == 3
     assert cfg.features.groups == ("current", "lags")
     assert main.build_config(main.parse_args(["--mode", "cv"])).model_params("markov")["order"] == 1
+
+
+def test_cli_sets_feature_parameters():
+    args = ["--mode", "train", "--model", "lgbm", "--features", "current,multi_window_counts"]
+    cfg = main.build_config(main.parse_args([*args, "--feature_params", '{"window": 16, "count_windows": [4, 8]}']))
+    assert cfg.features.groups == ("current", "multi_window_counts")
+    assert cfg.features.window == 16 and cfg.features.count_windows == (4, 8)
+    assert main.build_config(main.parse_args(args)).features.window == 20  # untouched without the option
+    for bad in ('{"windows": 3}', "[16]", "not json", '{"groups": ["current"]}'):
+        with pytest.raises(SystemExit, match="feature_params"):
+            main.build_config(main.parse_args([*args, "--feature_params", bad]))
+
+
+def test_run_fingerprint_records_feature_parameters_only_when_they_differ_from_the_defaults():
+    """Prediction files saved before the option existed must still compare equal to a default run."""
+    from training.predictions import run_fingerprint
+
+    default = main.build_config(main.parse_args(["--mode", "train", "--model", "lgbm"]))
+    assert "feature_params" not in run_fingerprint(default)
+    changed = main.build_config(
+        main.parse_args(["--mode", "train", "--model", "lgbm", "--feature_params", '{"window": 16}'])
+    )
+    assert run_fingerprint(changed)["feature_params"] == {"window": 16}
+    assert run_fingerprint(changed) != run_fingerprint(default)
+
+
+def test_run_files_record_changed_feature_parameters(config_on_disk):
+    from dataclasses import replace
+
+    cfg = config_on_disk.with_model("markov")
+    assert "feature_params" not in Trainer(cfg).run()  # default runs keep the file shape they always had
+    changed = replace(cfg, features=replace(cfg.features, window=7))
+    assert Trainer(changed).run()["feature_params"] == {"window": 7}

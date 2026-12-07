@@ -47,3 +47,27 @@ def test_window_fractions_sum_to_one(events):
     vocab = EventVocab.from_events(events["event_type"])
     frame, spec = _features(events, ["window_counts"], vocab)
     assert np.allclose(frame[list(spec.numeric)].sum(axis=1), 1.0)
+
+
+def test_multi_window_counts_are_the_single_window_fractions_at_every_window(events):
+    vocab = EventVocab.from_events(events["event_type"])
+    positioned = annotate_positions(events, COLS)
+    multi = FeatureContext(COLS, FeatureConfig(groups=("multi_window_counts",), count_windows=(2, 6)), vocab)
+    frame, spec = build_row_features(positioned, multi)
+    assert len(spec.numeric) == 2 * vocab.size
+    for window in (2, 6):
+        single = FeatureContext(COLS, FeatureConfig(groups=("window_counts",), window=window), vocab)
+        single_frame, single_spec = build_row_features(positioned, single)
+        cols = [f"frac_w{window}_{e}" for e in vocab.classes]
+        assert list(single_spec.numeric) == cols
+        assert np.allclose(frame[cols].to_numpy(), single_frame[cols].to_numpy())
+        assert np.allclose(frame[cols].sum(axis=1), 1.0)
+    assert not np.allclose(frame[[f"frac_w2_{e}" for e in vocab.classes]], frame[[f"frac_w6_{e}" for e in vocab.classes]])
+
+
+@pytest.mark.parametrize("windows", [(), (0, 4), (4, 4)])
+def test_multi_window_counts_need_distinct_positive_windows(events, windows):
+    vocab = EventVocab.from_events(events["event_type"])
+    ctx = FeatureContext(COLS, FeatureConfig(groups=("multi_window_counts",), count_windows=windows), vocab)
+    with pytest.raises(ValueError, match="count_windows"):
+        build_row_features(annotate_positions(events, COLS), ctx)

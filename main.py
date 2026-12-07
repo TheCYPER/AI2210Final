@@ -42,6 +42,11 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--model", default=None, help="Override ModelConfig.model_type (any MODEL_REGISTRY key)")
     parser.add_argument("--params", default=None, help="JSON dict merged into the model's params")
     parser.add_argument("--features", default=None, help="Comma-separated feature groups (overrides FeatureConfig.groups)")
+    parser.add_argument(
+        "--feature_params",
+        default=None,
+        help='JSON dict of FeatureConfig overrides, e.g. \'{"window": 16, "count_windows": [5, 10, 40]}\'',
+    )
     parser.add_argument("--apply_tune_results", default=None, help="Path to a tune_<model>.json; merges best_params")
     parser.add_argument("--generation", default=None, help='JSON dict of GenerationConfig overrides, e.g. \'{"temperature": 0.8}\'')
     parser.add_argument("--trials", type=int, default=None, help="Optuna trials for --mode tune")
@@ -55,6 +60,23 @@ def parse_args(argv=None) -> argparse.Namespace:
         help="Save this run's prediction files (or, with --mode tune, tune_<tag>.json) under this name instead of the model name",
     )
     return parser.parse_args(argv)
+
+
+FEATURE_PARAMS = ("lag_k", "window", "count_windows")  # the groups themselves are chosen with --features
+
+
+def _feature_overrides(text: str) -> dict:
+    """--feature_params as FeatureConfig fields; lists become tuples so the config stays hashable."""
+    try:
+        overrides = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"--feature_params must be a JSON object: {exc}") from exc
+    if not isinstance(overrides, dict):
+        raise SystemExit("--feature_params must be a JSON object")
+    unknown = sorted(set(overrides) - set(FEATURE_PARAMS))
+    if unknown:
+        raise SystemExit(f"--feature_params accepts {list(FEATURE_PARAMS)}, got {unknown}")
+    return {k: tuple(v) if isinstance(v, list) else v for k, v in overrides.items()}
 
 
 def build_config(args: argparse.Namespace) -> Config:
@@ -80,6 +102,8 @@ def build_config(args: argparse.Namespace) -> Config:
         config = replace(config, generation=replace(config.generation, model_type=model, **gen_overrides))
     if args.features:
         config = config.with_feature_groups(tuple(g.strip() for g in args.features.split(",") if g.strip()))
+    if args.feature_params:
+        config = replace(config, features=replace(config.features, **_feature_overrides(args.feature_params)))
     if args.trials is not None:
         config = replace(config, tuning=replace(config.tuning, n_trials=args.trials))
     if args.sampler is not None:

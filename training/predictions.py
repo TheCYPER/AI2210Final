@@ -50,6 +50,9 @@ def run_fingerprint(config: Config) -> Dict[str, Any]:
         "feature_groups": list(config.features.groups),
         "train_max_samples_per_seq": config.samples.train_max_samples_per_seq,
     }
+    changed = config.changed_feature_params()
+    if changed:  # absent for default settings: files saved before they could be changed still match
+        fingerprint["feature_params"] = changed
     return json.loads(json.dumps(fingerprint, sort_keys=True))  # same form as after a save/load
 
 
