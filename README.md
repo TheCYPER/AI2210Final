@@ -54,6 +54,29 @@ Deep-model ablation switches (`--params`): `use_sensors`, `use_time_gap`,
 default; `attn` = final state plus an attention-weighted mean of every
 position). Generation settings: `--generation '{"temperature": 0.8, "top_k": 5}'`.
 
+Encoding options (`--params`, all off by default, so the default networks and
+their logged scores are unchanged):
+
+| option | values | what it changes |
+|---|---|---|
+| `position` (Transformer) | `rope` (default), `none`, `sinusoidal`, `learned`, `alibi`, `time_rope`, `rope_time`, `rope_learned` | how the model learns row order: rotation by row index, nothing, vectors added to the input (fixed or trained, counted back from the cutoff row), a per-head distance penalty on the attention scores, rotation by elapsed time (alone, or on every second frequency pair), or rotation by row index together with the trained vectors |
+| `position` (GRU, LSTM) | `none` (default), `learned` | `learned` adds a trained vector to every row that says how many rows it lies before the cutoff row |
+| `time_encoding` | `log` (default), `fourier` | `fourier` adds sines/cosines of the gap to the previous row, and the time from each row to the cutoff row with its sines/cosines |
+| `use_position` | `false`, `true` | adds how many rows of its sequence each row has behind it |
+| `sensor_delta` | `false`, `true` | adds the change of every numeric column since the previous row |
+| `lr_schedule` | `constant` (default), `cosine`, `plateau` | lowers the learning rate along half a cosine over `max_epochs`, or halves it after two epochs without improvement on the stopping set |
+
+A deep model also accepts the hand-made feature groups as extra row inputs:
+`--model transformer --features current,window_counts,time_since`.
+
+Feature settings (`--feature_params`, a JSON dict of `FeatureConfig` fields):
+`window` (rows behind `window_counts`, `time_gaps` and `sensor_rolling`,
+default 20), `lag_k` (default 3) and `count_windows` (windows of the
+`multi_window_counts` group, default 5, 10 and 40 rows: the same class shares
+as `window_counts` over a shorter and a longer stretch of history). Changed
+settings are written into the run file and into the prediction files, so a
+blend refuses a member whose holdout and test runs used different ones.
+
 Single runs:
 
 ```bash
@@ -162,6 +185,74 @@ error of about 0.04: rank models on holdout and CV. Ablations and generation
 diagnostics are in [`results/summary.md`](results/summary.md); every run is in
 [`experiments.md`](experiments.md).
 
+### Hyperparameter search (deep models)
+
+Each study ran on one A100 at window 64 and chose its settings on the holdout
+split. That split is fold 1 of the CV, so folds 2–5 never took part in a
+search. The picked settings were then run through the full 5-fold CV against
+the defaults (rows 157, 158 and 176 of `experiments.md`):
+
+| model | default CV | picked settings CV | pooled difference (paired 95% CI) | folds 2–5 only |
+|-------|------------|--------------------|-----------------------------------|----------------|
+| gru | 1.4479 ± 0.0026 | 1.4366 ± 0.0028 | −0.0113 (−0.0120 to −0.0105) | −0.0115 |
+| lstm | 1.4466 ± 0.0029 | 1.4370 ± 0.0027 | −0.0096 (−0.0104 to −0.0089) | −0.0095 |
+| transformer | 1.4280 ± 0.0040 | 1.4169 ± 0.0028 | −0.0110 (−0.0118 to −0.0103) | −0.0118 |
+
+The gain on the four folds the search never saw is as large as on the fold it
+selected on, so it is not an artefact of keeping the best of 30 trials.
+
+| model | picked settings (default in brackets) |
+|-------|---------------------------------------|
+| gru | hidden 96 (128), 3 layers (2), dropout 0.17 (0.1), lr 3.0e-4 (1e-3), weight decay 1e-2 (1e-4), `readout` attn (last) |
+| lstm | hidden 128 (128), 2 layers (2), dropout 0.30 (0.1), lr 3.1e-4 (1e-3), weight decay 5.6e-4 (1e-4), `readout` attn (last) |
+| transformer | d_model 96 (128), 8 heads (4), 4 layers (3), ff_mult 2 (4), dropout 0.16 (0.1), lr 1.6e-3 (1e-3), weight decay 1.7e-3 (1e-4) |
+
+The exact values are the `best_params` of `results/tune_gru_gp.json`,
+`tune_lstm_tpe.json` and `tune_tf_tpe_med.json`.
+
+**On top of learned position vectors** (`"position": "learned"`) the same
+settings still help, by a little more than half as much (rows 177 and 178):
+
+| model + learned positions | default CV | picked settings CV | pooled difference (paired 95% CI) |
+|---------------------------|------------|--------------------|-----------------------------------|
+| gru | 1.4171 ± 0.0037 | 1.4107 ± 0.0028 | −0.0064 (−0.0070 to −0.0057) |
+| transformer | 1.4146 ± 0.0022 | 1.4078 ± 0.0031 | −0.0068 (−0.0074 to −0.0062) |
+
+The LSTM was checked on the holdout split only: 1.4107 → 1.4057 (second seed
+1.4063). Quote the CV figures rather than single holdout runs: on the same
+split the picked Transformer scores 1.4021 with seed 0 and 1.4082 with seed 1,
+a wider seed spread than the default's (1.4115–1.4124 over four seeds).
+
+**What the gain is made of** (holdout, one change at a time, no position
+vectors). The learning rate alone (1e-3 → 3e-4) gives the GRU −0.0073 of its
+−0.0103 and the LSTM −0.0046 of its −0.0101. The Transformer's learning rate
+alone (1e-3 → 1.6e-3) gives nothing (+0.0013 against −0.0080 for all picked
+settings): its gain comes from the shape and the regularisation. With position
+vectors the picked shape alone gives −0.0047, the learning rate alone −0.0025.
+
+**Search methods** (GRU, 30 trials each, same seed, so the first 10 trials are
+identical):
+
+| sampler / pruner | best holdout | finished trials better than the default (1.4442) | epochs trained |
+|------------------|--------------|--------------------------------------------------|----------------|
+| random / none | 1.4383 | 15 of 30 | 486 |
+| TPE / none | 1.4361 | 22 of 30 | 634 |
+| Gaussian process / none | 1.4339 | 24 of 30 | 669 |
+| TPE / Hyperband | 1.4379 | 13 of 17 (13 pruned) | 367 |
+
+The model-based samplers spend more of their trials in the good region. With
+one study per method, the gaps between the best scores (0.002–0.004) are the
+size of single-run noise and do not rank the methods. Hyperband trains 42%
+fewer epochs than TPE without pruning, but it stops slow learners early — low
+learning rates and deeper networks, which are the best GRU settings.
+
+Several picked values sit at the edge of their range, so each was probed past
+it on the holdout split (rows 164–167, 169, 170 and 173–175): hidden 64, a
+fourth GRU layer, 5 and 6 Transformer layers, a higher Transformer learning
+rate, the `last` readout, and half the recurrent learning rate with a 60-epoch
+limit. None gives a gain that clears seed noise; the largest, half the GRU
+learning rate, is −0.0021 for 44 epochs instead of 30.
+
 ## Architecture
 
 The pipeline is decoupled into layers; each layer is chosen by name in
@@ -178,7 +269,7 @@ configs/config.py        single source of truth: paths, columns, samples, featur
 data_loading/            load + sort CSVs, event vocabulary, cutoff samples, grouped splits
 data_exploration/        EDA: short summary + detailed report (position effects, transitions, how far back history
                          matters, what each column adds given the current event, train vs test prefixes) + plots
-feature_engineering/     causal feature groups: current, lags, time_gaps, window_counts, time_since, sensor_rolling
+feature_engineering/     causal feature groups: current, lags, time_gaps, window_counts, multi_window_counts, time_since, sensor_rolling
 representations/         tabular (one vector per cutoff) and sequence (lazy left-padded windows)
 modeling/                BaseModel + MODEL_REGISTRY; uniform, prior, markov, logreg, lgbm, gru, lstm, transformer
 training/                pipeline (shared fit/predict), trainer (holdout), cross_validator, evaluator (test)

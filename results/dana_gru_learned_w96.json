@@ -1,0 +1,111 @@
+{
+  "run_id": "20261207-011110",
+  "mode": "holdout",
+  "model": "gru",
+  "params": {
+    "window": 96,
+    "d_model": 128,
+    "hidden": 128,
+    "num_layers": 2,
+    "event_dim": 32,
+    "cat_dim": 8,
+    "dropout": 0.1,
+    "event_only": false,
+    "position": "learned"
+  },
+  "feature_groups": [
+    "current"
+  ],
+  "eval_prefix_len_range": [
+    90,
+    220
+  ],
+  "train_max_samples_per_seq": null,
+  "n_train_samples": 959058,
+  "fit_seconds": 1018.7,
+  "train": {
+    "log_loss": 1.401121520999299,
+    "accuracy": 0.5476923076923077,
+    "top3_accuracy": 0.808,
+    "n_samples": 26000
+  },
+  "val": {
+    "log_loss": 1.4138041579807015,
+    "accuracy": 0.5426254898143995,
+    "top3_accuracy": 0.8037441708912718,
+    "n_samples": 118157
+  },
+  "model_report": {
+    "epochs_run": 13,
+    "best_epoch": 8,
+    "best_stop_log_loss": 1.4229,
+    "n_parameters": 227182,
+    "history": [
+      {
+        "epoch": 1,
+        "train_loss": 1.5895011560853227,
+        "val_log_loss": 1.4839424339526919
+      },
+      {
+        "epoch": 2,
+        "train_loss": 1.5183160260452362,
+        "val_log_loss": 1.4563175986061445
+      },
+      {
+        "epoch": 3,
+        "train_loss": 1.4938905587889675,
+        "val_log_loss": 1.4401331516358042
+      },
+      {
+        "epoch": 4,
+        "train_loss": 1.4788366293694923,
+        "val_log_loss": 1.4339634199136995
+      },
+      {
+        "epoch": 5,
+        "train_loss": 1.4702426676226652,
+        "val_log_loss": 1.4284727214479118
+      },
+      {
+        "epoch": 6,
+        "train_loss": 1.464192826033346,
+        "val_log_loss": 1.4263008026667665
+      },
+      {
+        "epoch": 7,
+        "train_loss": 1.4587983361337589,
+        "val_log_loss": 1.4240884502040825
+      },
+      {
+        "epoch": 8,
+        "train_loss": 1.4546791017232379,
+        "val_log_loss": 1.422857589375341
+      },
+      {
+        "epoch": 9,
+        "train_loss": 1.4510843754522171,
+        "val_log_loss": 1.4246971982230747
+      },
+      {
+        "epoch": 10,
+        "train_loss": 1.4472206972473098,
+        "val_log_loss": 1.4256453048117677
+      },
+      {
+        "epoch": 11,
+        "train_loss": 1.44411655597234,
+        "val_log_loss": 1.4298643036900565
+      },
+      {
+        "epoch": 12,
+        "train_loss": 1.4408543245021244,
+        "val_log_loss": 1.427144131037817
+      },
+      {
+        "epoch": 13,
+        "train_loss": 1.4384114300108097,
+        "val_log_loss": 1.4289761070279556
+      }
+    ]
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "run_id": "20261207-024128",
+  "mode": "holdout",
+  "model": "lgbm",
+  "params": {
+    "learning_rate": 0.05,
+    "num_leaves": 63,
+    "min_child_samples": 200,
+    "feature_fraction": 0.8,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "lambda_l2": 1.0,
+    "n_estimators": 3000,
+    "early_stopping_rounds": 50,
+    "log_every": 50
+  },
+  "feature_groups": [
+    "current",
+    "lags",
+    "time_gaps",
+    "window_counts",
+    "time_since",
+    "sensor_rolling",
+    "multi_window_counts"
+  ],
+  "eval_prefix_len_range": [
+    90,
+    220
+  ],
+  "train_max_samples_per_seq": null,
+  "n_train_samples": 959058,
+  "fit_seconds": 195.1,
+  "train": {
+    "log_loss": 1.3581594792273894,
+    "accuracy": 0.5457692307692308,
+    "top3_accuracy": 0.8248076923076924,
+    "n_samples": 26000
+  },
+  "val": {
+    "log_loss": 1.470921858664339,
+    "accuracy": 0.5262235838756908,
+    "top3_accuracy": 0.7878669905295497,
+    "n_samples": 118157
+  },
+  "model_report": {
+    "best_iteration": 292,
+    "top_gain_features": {
+      "numeric__frac_w4_RECOVERY": 0.1774,
+      "numeric__frac_w4_COOLING_FAULT": 0.093,
+      "numeric__since_RECOVERY": 0.0361,
+      "numeric__frac_w4_TEMP_WARNING": 0.0289,
+      "numeric__since_TEMP_WARNING": 0.0271,
+      "numeric__frac_w20_MAINTENANCE_CHECK": 0.0252,
+      "numeric__frac_w8_COOLING_FAULT": 0.023,
+      "numeric__frac_w4_VIBRATION_WARNING": 0.0198,
+      "categorical__event_type_RECOVERY": 0.0196,
+      "numeric__frac_w8_COMPONENT_REPLACED": 0.016,
+      "numeric__frac_w20_TEMP_WARNING": 0.0155,
+      "numeric__since_LOAD_INCREASE": 0.0145,
+      "numeric__frac_w32_TEMP_WARNING": 0.0139,
+      "numeric__since_MAINTENANCE_CHECK": 0.0131,
+      "numeric__frac_w20_LOAD_INCREASE": 0.0117,
+      "numeric__since_COMPONENT_REPLACED": 0.0113,
+      "numeric__since_VIBRATION_WARNING": 0.0113,
+      "numeric__since_COOLING_ACTIVATED": 0.011,
+      "numeric__since_EMERGENCY_STOP": 0.0104,
+      "numeric__frac_w20_COMPONENT_REPLACED": 0.01,
+      "numeric__frac_w8_RECOVERY": 0.0098,
+      "numeric__since_COOLING_FAULT": 0.0094,
+      "numeric__dt_mean_w20": 0.0092,
+      "numeric__frac_w4_COMPONENT_REPLACED": 0.0086,
+      "numeric__frac_w4_SENSOR_RESET": 0.0078,
+      "numeric__frac_w20_RECOVERY": 0.0076,
+      "numeric__frac_w32_COOLING_ACTIVATED": 0.0075,
+      "numeric__frac_w12_TEMP_WARNING": 0.0071,
+      "categorical__subsystem_General": 0.0069,
+      "numeric__frac_w4_EMERGENCY_STOP": 0.0063
+    }
+  },
+  "feature_params": {
+    "count_windows": [
+      4,
+      8,
+      12,
+      16,
+      32,
+      64
+    ]
+  }
+}

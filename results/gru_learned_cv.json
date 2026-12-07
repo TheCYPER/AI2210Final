@@ -1,0 +1,67 @@
+{
+  "run_id": "20261207-014214",
+  "mode": "cv",
+  "model": "gru",
+  "params": {
+    "window": 64,
+    "d_model": 128,
+    "hidden": 128,
+    "num_layers": 2,
+    "event_dim": 32,
+    "cat_dim": 8,
+    "dropout": 0.1,
+    "event_only": false,
+    "position": "learned"
+  },
+  "feature_groups": [
+    "current"
+  ],
+  "eval_prefix_len_range": [
+    90,
+    220
+  ],
+  "train_max_samples_per_seq": null,
+  "n_folds": 5,
+  "log_loss_mean": 1.4171090279440461,
+  "log_loss_std": 0.003679801077500686,
+  "log_loss_per_fold": [
+    1.4130592887376725,
+    1.4174405755986441,
+    1.4198655761233518,
+    1.4222338474505982,
+    1.4129458518099633
+  ],
+  "accuracy_mean": 0.5420814067973786,
+  "folds": [
+    {
+      "log_loss": 1.4130592887376725,
+      "accuracy": 0.5424223702362111,
+      "top3_accuracy": 0.8039726804167336,
+      "n_samples": 118157
+    },
+    {
+      "log_loss": 1.4174405755986441,
+      "accuracy": 0.5416090914420186,
+      "top3_accuracy": 0.8025106985235618,
+      "n_samples": 119409
+    },
+    {
+      "log_loss": 1.4198655761233518,
+      "accuracy": 0.5418665159311382,
+      "top3_accuracy": 0.8012036675284084,
+      "n_samples": 120299
+    },
+    {
+      "log_loss": 1.4222338474505982,
+      "accuracy": 0.5417575646555313,
+      "top3_accuracy": 0.8003297307199121,
+      "n_samples": 120098
+    },
+    {
+      "log_loss": 1.4129458518099633,
+      "accuracy": 0.5427514917219934,
+      "top3_accuracy": 0.8043701151357256,
+      "n_samples": 118990
+    }
+  ]
+}
