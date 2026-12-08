@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reproduce every experiment reported in the write-up.
 #
-#   scripts/run_all.sh [stage ...]     stages: baselines lgbm deep deep_cv generate blend summary
+#   scripts/run_all.sh [stage ...]     stages: baselines lgbm deep deep_cv generate blend final why_models why summary
 #                                      (default: all except deep_cv and blend)
 #
 # Every main.py run is appended to experiments.md (scripts/log_experiment.py)
@@ -169,6 +169,70 @@ stage_blend() {  # opt-in: weighted blend of the three final models (needs the l
   copy_analysis test_blend blend_test
 }
 
+# ---------------------------------------------------------------------------
+# Final models: the best configuration of each family (picked on the holdout
+# split / 5-fold CV, see the README), each run once on the holdout split (its
+# predictions fit the blend weights) and once refitted on all training
+# sequences (its test predictions). The test set is scored once per member and
+# once for the blend; nothing is chosen on it.
+FINAL_TF='{"window": 64, "d_model": 96, "n_heads": 8, "n_layers": 4, "ff_mult": 2, "dropout": 0.1633396927448641, "lr": 0.0016145690053854375, "weight_decay": 0.0017495608522712022, "position": "learned"}'
+FINAL_GRU='{"window": 64, "hidden": 96, "num_layers": 3, "dropout": 0.16536130326296872, "lr": 0.0003, "weight_decay": 0.01, "readout": "attn", "position": "learned"}'
+FINAL_LSTM='{"window": 64, "hidden": 128, "num_layers": 2, "dropout": 0.29939663131776534, "lr": 0.00030575550355233986, "weight_decay": 0.0005572576942326736, "readout": "attn", "position": "learned"}'
+FINAL_LGBM_FEATURES="$FEATURES,multi_window_counts"
+FINAL_MEMBERS="tf_final,gru_final,lstm_final,lgbm_final"
+
+final_member() {  # final_member <tag> <model> <description> <main.py args...>
+  local tag="$1" model="$2" desc="$3"; shift 3
+  run "${tag}_holdout" "Final member $tag on the holdout split (blend weights are fitted on these predictions)" \
+    "$desc" -- --mode train --model "$model" --tag "$tag" "$@"
+  copy_analysis "holdout_$tag" "${tag}_holdout"
+  run "${tag}_test" "Final member $tag refitted on all training sequences, scored once on the test set" \
+    "$desc, test" -- --mode evaluate --model "$model" --tag "$tag" "$@"
+  copy_analysis "test_$tag" "${tag}_test"
+}
+
+stage_final_lgbm() {  # CPU only (~30 min)
+  final_member lgbm_final lgbm "lgbm tuned (results/tune_lgbm.json), 6 groups + multi_window_counts" \
+    --features "$FINAL_LGBM_FEATURES" --apply_tune_results results/tune_lgbm.json
+}
+
+stage_final_deep() {  # one GPU, run one after the other (~5 h on an M4 Max with MPS)
+  final_member tf_final transformer "transformer learned positions + tf_tpe_med settings" --params "$FINAL_TF"
+  final_member gru_final gru "gru learned positions + gru_gp settings" --params "$FINAL_GRU"
+  final_member lstm_final lstm "lstm learned positions + lstm_tpe settings" --params "$FINAL_LSTM"
+}
+
+stage_final_blend() {  # needs stage_final_lgbm and stage_final_deep
+  run final_blend_holdout "The four final members err differently, so a weighted average beats the best one" \
+    "blend $FINAL_MEMBERS, weights fitted on holdout predictions (cross-fitted score)" \
+    -- --mode blend --models "$FINAL_MEMBERS"
+  copy_analysis holdout_blend final_blend_holdout
+  run final_blend_test "Final blend test score (weights fixed on holdout)" "blend $FINAL_MEMBERS, test" -- --mode blend_test
+  copy_analysis test_blend final_blend_test
+}
+
+stage_final() { stage_final_lgbm; stage_final_deep; stage_final_blend; }
+
+# ---------------------------------------------------------------------------
+# Why the models behave as they do (scripts/why_analysis.py, analysis/why.py).
+# Three reference models are refitted on the holdout split so their weights are
+# kept (outputs/models/holdout_<tag>.joblib); the probes then read the saved
+# models of these and of the final members. Nothing here reads the test set.
+stage_why_models() {  # ~1.5 h on MPS
+  run gru_plain_holdout "Reference for the probes: GRU without position vectors" "gru defaults (W=64)" \
+    -- --mode train --model gru --tag gru_plain
+  run gru_learned_holdout "Reference for the probes: the same GRU plus rows-back position vectors" \
+    "gru defaults + position learned" -- --mode train --model gru --params '{"position": "learned"}' --tag gru_learned
+  run tf_rope_holdout "Reference for the probes: default Transformer with RoPE" "transformer defaults (RoPE)" \
+    -- --mode train --model transformer --tag tf_rope
+}
+
+stage_why() {  # needs stage_why_models and the holdout runs of stage_final (~40 min, CPU)
+  python scripts/why_analysis.py --deep gru_plain,gru_learned,tf_rope,tf_final,gru_final,lstm_final
+  python scripts/why_analysis.py --lgbm lgbm_final
+  python scripts/why_analysis.py --markov --plot
+}
+
 gen_run() {  # gen_run <tag> <model> <params-json> <generation-json> <hypothesis>
   run "$1" "$5" "$2 rollouts $4" -- --mode generate --model "$2" --params "$3" --generation "$4"
   rm -rf "results/generation/$1" && cp -R "outputs/generation/$2" "results/generation/$1"
@@ -187,7 +251,7 @@ stage_summary() { python scripts/summarize_results.py; }
 if [[ $# -eq 0 ]]; then set -- baselines lgbm deep generate summary; fi
 for stage in "$@"; do
   case "$stage" in
-    baselines|lgbm|deep|deep_cv|generate|blend|summary) "stage_$stage" ;;
-    *) echo "unknown stage '$stage' (baselines lgbm deep deep_cv generate blend summary)" >&2; exit 2 ;;
+    baselines|lgbm|deep|deep_cv|generate|blend|final|final_lgbm|final_deep|final_blend|why_models|why|summary) "stage_$stage" ;;
+    *) echo "unknown stage '$stage' (baselines lgbm deep deep_cv generate blend final final_lgbm final_deep final_blend why_models why summary)" >&2; exit 2 ;;
   esac
 done
