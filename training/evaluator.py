@@ -48,7 +48,7 @@ class Evaluator:
             y_true=y_true,
             y_proba=proba,
             class_names=prepared.vocab.classes,
-            out_dir=f"{cfg.paths.analysis_dir}/test_{model}",
+            out_dir=f"{cfg.paths.analysis_dir}/test_{cfg.prediction_name()}",
         )
         pred_path = save_test_predictions(
             predictions_path(cfg, "test", cfg.prediction_name()),
@@ -58,6 +58,6 @@ class Evaluator:
             cfg.columns.sequence_id,
             run_fingerprint(cfg),
         )
-        joblib.dump(fitted, f"{cfg.paths.models_dir}/final_{model}.joblib")
+        joblib.dump(fitted, f"{cfg.paths.models_dir}/final_{cfg.prediction_name()}.joblib")
         logger.info("Test predictions saved to %s", pred_path)
         return result
