@@ -1,0 +1,38 @@
+{
+  "run_id": "20261208-211753",
+  "mode": "test",
+  "model": "blend",
+  "params": {
+    "members": [
+      "tf_final",
+      "gru_final",
+      "lstm_final",
+      "lgbm_final"
+    ],
+    "n_folds": 5
+  },
+  "feature_groups": [],
+  "eval_prefix_len_range": [
+    90,
+    220
+  ],
+  "train_max_samples_per_seq": null,
+  "weights": {
+    "tf_final": 0.3715771736371693,
+    "gru_final": 0.23394763840935473,
+    "lstm_final": 0.37235213923456756,
+    "lgbm_final": 0.02212304871890827
+  },
+  "members": {
+    "tf_final": 1.4275102307602012,
+    "gru_final": 1.428790310986982,
+    "lstm_final": 1.423750435517738,
+    "lgbm_final": 1.4738377154162179
+  },
+  "test": {
+    "log_loss": 1.4154354409684349,
+    "accuracy": 0.5744444444444444,
+    "top3_accuracy": 0.8011111111111111,
+    "n_samples": 900
+  }
+}

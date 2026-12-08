@@ -46,6 +46,9 @@ Everything reported in the write-up is run by one script; each run is logged to
 scripts/run_all.sh                       # all stages: baselines lgbm deep generate summary
 scripts/run_all.sh lgbm summary          # or pick stages
 scripts/run_all.sh deep_cv summary      # optional: 5-fold CV of Transformer, GRU and LSTM (~7 h on MPS)
+scripts/run_all.sh final                 # tuned final models (holdout + test) and their blend (~7 h on MPS)
+scripts/run_all.sh why_models why        # reference models and probes of what history the models use
+python scripts/final_analysis.py         # error analysis, calibration and test intervals of the final blend
 ```
 
 Deep-model ablation switches (`--params`): `use_sensors`, `use_time_gap`,
@@ -164,8 +167,9 @@ run to [`experiments.md`](experiments.md), the results table used in the report.
 | blend (0.66 transformer + 0.26 gru + 0.08 lgbm) | the three models' saved predictions | **1.4170** | — | — | — |
 
 LightGBM's CV and test rows use the Optuna-tuned parameters (tuned holdout
-1.4776); its holdout row and the deep models use the defaults. The blend's test
-score has not been run; its holdout score is cross-fitted.
+1.4776); its holdout row and the deep models use the defaults. This table
+shows the default configurations; the tuned final models and their blend
+(holdout 1.3969, test 1.4154) are under *Final models and blend* below.
 
 † The deep models' CV ran on a CUDA GPU; their holdout and test numbers come
 from Apple MPS. The two are not bit-identical: fold 1 of the CV is the holdout split, and the same
@@ -252,6 +256,69 @@ fourth GRU layer, 5 and 6 Transformer layers, a higher Transformer learning
 rate, the `last` readout, and half the recurrent learning rate with a 60-epoch
 limit. None gives a gain that clears seed noise; the largest, half the GRU
 learning rate, is −0.0021 for 44 epochs instead of 30.
+
+### Final models and blend
+
+`scripts/run_all.sh final` refits the best configuration of each model family
+once on the holdout split (for the blend weights) and once on all training
+sequences (for the test set), then blends them:
+
+- `tf_final`, `gru_final`, `lstm_final`: the picked settings above plus `"position": "learned"`, window 64;
+- `lgbm_final`: the Optuna-tuned parameters with all six feature groups plus `multi_window_counts`.
+
+The mixture weights are fitted on the holdout predictions only; the blend's
+holdout score is cross-fitted (weights fitted on four fifths of the validation
+sequences, scored on the fifth), and `--mode blend_test` applies the saved
+weights to the test predictions without fitting anything. The test set was
+scored once, after every choice was fixed. Run `python scripts/final_analysis.py`
+for the tables and figures below (`results/final/final_analysis.md`).
+
+| model | holdout | test | test 95% CI | test accuracy | blend − model on test (paired 95% CI) |
+|---|---|---|---|---|---|
+| tf_final | 1.4071 | 1.4275 | 1.342–1.511 | 0.572 | −0.0121 (−0.0225 to −0.0018) |
+| gru_final | 1.4081 | 1.4288 | 1.347–1.510 | 0.570 | −0.0134 (−0.0243 to −0.0030) |
+| lstm_final | 1.4060 | 1.4238 | 1.343–1.506 | 0.570 | −0.0083 (−0.0178 to +0.0008) |
+| lgbm_final | 1.4665 | 1.4738 | 1.390–1.554 | 0.554 | −0.0584 (−0.0831 to −0.0339) |
+| **blend** (0.372 tf + 0.234 gru + 0.372 lstm + 0.022 lgbm) | **1.3969** | **1.4154** | 1.334–1.496 | 0.574 | — |
+
+Test intervals are bootstraps over the 900 test prefixes. A single test score
+is uncertain to about ±0.08, but the paired differences are much tighter
+because every model is scored on the same prefixes: the blend beats the
+Transformer and the GRU on test, and its gain over the LSTM (−0.008, the same
+size as on the holdout split) is not resolved by 900 prefixes.
+
+**LightGBM barely enters the blend** (weight 0.022, against 0.08 in the blend
+of the default models). Its per-sample loss is the least correlated with the
+others (0.95 against 0.98 among the networks), but it is 0.06 nats worse, and
+with learned position vectors the networks already capture what its count and
+time-since features add (see *What history the models use* below).
+
+**Temperature scaling is not used.** A single temperature fitted by
+cross-fitting on the holdout split changes no model by more than 0.0008
+(fitted T between 0.99 and 1.035), under the 0.002 that was set in advance as
+the bar for adopting it. Training on log loss with early stopping on log loss
+already gives calibrated probabilities (holdout ECE 0.006 for the blend; see
+`results/figures/final_reliability.png`).
+
+**Where the loss comes from** (holdout, blend; `results/figures/final_nll_by_class.png`,
+`final_confusion_blend.png`, `final_nll_slices.png`):
+
+- *Rare next events.* The nine least frequent classes are 23% of the cutoffs
+  but 45% of the loss; each is predicted only 0.5–1.1 nats better than its base
+  rate. RECOVERY is 30% of the cutoffs and 9% of the loss (0.41 nats, 95%
+  top-1 recall). As the top-1 guess, most rare events are assigned to RECOVERY,
+  as expected from a well-calibrated model of a skewed distribution.
+- *Change points.* Right after the current event has changed (run length 1)
+  the loss is 1.60; inside a run of 5–10 equal events it is 0.83, and past 10
+  it rises again (1.09) as runs end at unpredictable points.
+- *Time gaps.* Loss rises steadily with the gap to the previous row, from 1.35
+  in the shortest fifth to 1.44 in the longest.
+- *Prefix length.* No trend between 90 and 220 rows (1.38–1.42): a longer
+  history does not make the next event easier to predict.
+- *Diversity.* The blend beats the best member on 54.5% of samples. Picking
+  the best member per sample (an unreachable oracle) would score 1.235, so the
+  members disagree a lot sample by sample, but not in a way a fixed weighting
+  can use.
 
 ## Architecture
 

@@ -1,0 +1,40 @@
+{
+ "tag": "lgbm_final",
+ "gain_share_by_group": {
+  "multi_window_counts": 0.35056790747494415,
+  "time_since": 0.2665847343911832,
+  "current": 0.13161182870961952,
+  "window_counts": 0.1136697708245121,
+  "sensor_rolling": 0.09526921903067768,
+  "time_gaps": 0.0212283405351743,
+  "lags": 0.021068199033888912
+ },
+ "gain_share_by_count_window": {
+  "w5": 0.23912636678041968,
+  "w10": 0.07313936221216182,
+  "w20": 0.1136697708245121,
+  "w40": 0.03830217848236274
+ },
+ "top_features": {
+  "numeric__frac_w5_RECOVERY": 0.09330560139011079,
+  "numeric__since_RECOVERY": 0.09207366367838467,
+  "numeric__frac_w5_COOLING_FAULT": 0.0737417318727099,
+  "categorical__event_type_RECOVERY": 0.04494066018972708,
+  "numeric__since_TEMP_WARNING": 0.0372733804589522,
+  "numeric__since_COOLING_FAULT": 0.0306998006454557,
+  "numeric__frac_w20_MAINTENANCE_CHECK": 0.030227687484431925,
+  "numeric__frac_w20_TEMP_WARNING": 0.02055022623702894,
+  "numeric__frac_w10_COOLING_FAULT": 0.017341873560907422,
+  "numeric__since_LOAD_INCREASE": 0.016833941211647017,
+  "numeric__frac_w5_VIBRATION_WARNING": 0.01659977946930134,
+  "numeric__frac_w5_TEMP_WARNING": 0.015350915335980193,
+  "numeric__frac_w5_COMPONENT_REPLACED": 0.014556649246963661,
+  "numeric__since_COOLING_ACTIVATED": 0.014450302988185362,
+  "numeric__since_VIBRATION_WARNING": 0.01399224417664789,
+  "numeric__frac_w20_COMPONENT_REPLACED": 0.013284857563771494,
+  "numeric__since_COMPONENT_REPLACED": 0.01313266022821948,
+  "numeric__since_MAINTENANCE_CHECK": 0.012751167705486068,
+  "numeric__frac_w20_LOAD_INCREASE": 0.012360367529111814,
+  "numeric__since_EMERGENCY_STOP": 0.012000651951487081
+ }
+}
