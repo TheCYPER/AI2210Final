@@ -114,11 +114,13 @@ def cutoff_context(frame: pd.DataFrame, rows: np.ndarray, cols) -> pd.DataFrame:
 
 def slice_table(context: pd.DataFrame, losses: Dict[str, np.ndarray], key: str, bins=None) -> pd.DataFrame:
     values = context[key]
-    if bins is not None:
-        values = pd.cut(values, bins=bins, include_lowest=True).astype(str)
+    if bins is not None:  # ordered intervals, so rows come out in bin order
+        values = pd.cut(values, bins=bins, include_lowest=True)
     frame = pd.DataFrame({key: values, **{k: v for k, v in losses.items()}})
-    table = frame.groupby(key, sort=bins is None).agg(["mean"]).droplevel(1, axis=1)
-    table.insert(0, "n", frame.groupby(key, sort=bins is None).size())
+    grouped = frame.groupby(key, sort=True, observed=True)
+    table = grouped.agg(["mean"]).droplevel(1, axis=1)
+    table.insert(0, "n", grouped.size())
+    table.index = table.index.astype(str)
     return table
 
 

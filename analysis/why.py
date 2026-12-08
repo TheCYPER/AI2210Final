@@ -18,6 +18,7 @@ cannot share a process, so scripts/why_analysis.py runs one family per call.
 """
 
 import logging
+import re
 from typing import Dict, List, Sequence, Tuple
 
 import numpy as np
@@ -198,7 +199,12 @@ def markov_orders(cfg: Config, prepared: PreparedData, train_ids, val, orders: S
 
 
 def feature_group(name: str) -> str:
-    """The FEATURE_GROUPS entry a LightGBM column comes from (by its name)."""
+    """The FEATURE_GROUPS entry a LightGBM column comes from (by its name).
+
+    The preprocessing ColumnTransformer prefixes names with "numeric__" or
+    "categorical__"; the prefix is dropped first.
+    """
+    name = name.split("__", 1)[1] if name.startswith(("numeric__", "categorical__")) else name
     if name.startswith("event_lag_"):
         return "lags"
     if name == "dt" or name.startswith("dt_"):
@@ -219,8 +225,14 @@ def lgbm_importance(fitted, top: int = 20) -> Dict[str, object]:
     groups: Dict[str, float] = {}
     for name, g in zip(model.feature_names_, gain):
         groups[feature_group(name)] = groups.get(feature_group(name), 0.0) + float(g) / total
+    windows: Dict[str, float] = {}
+    for name, g in zip(model.feature_names_, gain):
+        m = re.search(r"frac_w(\d+)_", name)
+        if m:
+            windows[f"w{m.group(1)}"] = windows.get(f"w{m.group(1)}", 0.0) + float(g) / total
     order = np.argsort(-gain)[:top]
     return {
         "gain_share_by_group": dict(sorted(groups.items(), key=lambda kv: -kv[1])),
+        "gain_share_by_count_window": dict(sorted(windows.items(), key=lambda kv: int(kv[0][1:]))),
         "top_features": {model.feature_names_[i]: float(gain[i]) / total for i in order},
     }

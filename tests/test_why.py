@@ -85,3 +85,8 @@ def test_feature_group_names():
     assert why.feature_group("since_COOLING_FAULT") == "time_since"
     assert why.feature_group("temperature_roll_mean") == "sensor_rolling"
     assert why.feature_group("severity") == "current"
+    # names as the fitted preprocessing pipeline reports them
+    assert why.feature_group("categorical__event_lag_1_RECOVERY") == "lags"
+    assert why.feature_group("numeric__frac_w5_RECOVERY") == "multi_window_counts"
+    assert why.feature_group("numeric__since_RECOVERY") == "time_since"
+    assert why.feature_group("categorical__event_type_RECOVERY") == "current"
