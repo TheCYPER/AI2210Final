@@ -320,6 +320,67 @@ already gives calibrated probabilities (holdout ECE 0.006 for the blend; see
   members disagree a lot sample by sample, but not in a way a fixed weighting
   can use.
 
+### What history the models use
+
+`scripts/run_all.sh why_models why` trains three reference models on the
+holdout split (`gru_plain`: GRU defaults; `gru_learned`: the same plus
+`"position": "learned"`; `tf_rope`: Transformer defaults) and runs
+`scripts/why_analysis.py` on them and on the final models. Nothing in it reads
+the test set. Outputs: `results/why/*.json`, figures `results/figures/why_*.png`.
+
+**The data: the next event depends on about the last 35 rows.** The mutual
+information between the next event and the event k rows earlier falls from
+0.39 nats (k = 1) to 0.055 (k = 20), bends there, and reaches a floor of about
+0.006 nats by k ≈ 35, which is information about the sequence as a whole
+(`why_history_in_the_data.png`, left). An order-k Markov table on event types
+alone stops improving at k = 3 (1.652; order 4: 1.742, too sparse), so the
+older rows do not matter as exact patterns: they matter through *which event
+types occurred recently and how long ago*. For the event types whose
+time-since feature LightGBM uses most, the latest occurrence lies inside a
+16-row window at only 34–66% of the cutoffs, inside 48 rows at 58–91%
+(right panel).
+
+**LightGBM relies on exactly that summary.** By split gain its features are
+count shares over windows (46%: 5 rows 24%, 10 rows 7%, 20 rows 11%, 40 rows 4%)
+and time since the latest event of each type (27%); the last three events
+as such get 2% (`why_lgbm_gain_by_group.png`). Dropping the count shares or the
+time-since group costs 0.030 and 0.025 (rows 25 and 26 of `experiments.md`),
+dropping the lags 0.003.
+
+**The networks use the same range.** When the rows older than the last k are
+replaced by another cutoff's rows (left panel of `why_context_curve.png`),
+every network gains 0.09–0.13 between 24 and 48 rows of its own history and at
+most 0.001 beyond 48. Masking the old rows as padding instead (right panel)
+approaches the same curve from about 24 rows up, but below that it is also telling the model it is at the start
+of a sequence, which costs on its own (up to 3.58 nats with one row, worse than
+a uniform guess). By gradient × input, 70–74% of the attribution falls on the
+last 16 rows and 17–21% on rows 16–31, the same in every model.
+
+**Why a short window is enough, and why a longer one hurts the plain GRU.**
+The window sweeps above give the plain GRU its best score at 32–36 rows
+(1.424–1.426) and 1.445 at 64, while 16 rows lose 0.05. This matches the data:
+a 32–36-row window holds nearly all the information, and inside it "this event
+type occurred somewhere in the window" is itself a recency feature. At 64
+rows the same memory no longer separates recent from older events, unless the
+model knows where each row sits.
+
+**What learned position vectors add.** With rows-back vectors the GRU reaches
+1.4145 against 1.4451 without them (−0.031), and longer windows stop hurting
+(1.411–1.414 from 48 to 128 rows). The probes locate the gain: with 24 rows of
+own history the two GRUs score the same (1.549 against 1.540), and the gap
+opens at 32 rows (−0.018) and 48 rows (−0.030). The vectors do not move the
+attribution (both GRUs: 70–72% on the last 16 rows); they let the network use
+rows 24–48 back better, the range where it matters whether an event is 20 or 40
+rows old. In the Transformer the effect is visible in the attention
+(`why_attention_by_lag.png`): with learned vectors, the first layer's
+attention drops by a factor of about ten at 20 rows back and layers 2–3 drop
+as sharply between 22 and 37 rows, at the knee and the floor of the information
+curve, so the model has learned count windows with sharp edges; the last layer
+spreads over the whole window. With RoPE the attention decays smoothly with distance and has no such
+edges, and the last layer gives half as much weight to rows beyond 32 (7% against
+15%). Both kinds of position code give distance, but RoPE puts it only into
+the attention weights, while learned vectors add it to every row's content.
+
 ## Architecture
 
 The pipeline is decoupled into layers; each layer is chosen by name in
