@@ -4,6 +4,7 @@
     python scripts/why_analysis.py --deep gru_plain,gru_learned,tf_rope,tf_final   # torch models
     python scripts/why_analysis.py --lgbm lgbm_final                              # LightGBM (own process)
     python scripts/why_analysis.py --markov                                       # order-k Markov tables
+    python scripts/why_analysis.py --recency                                      # last occurrence of each type; MI by lag
     python scripts/why_analysis.py --plot                                         # figures from the JSONs
 
 Each probe writes results/why/<name>.json; --plot reads them all and writes
@@ -61,7 +62,9 @@ def run_deep(tags, n_context: int, n_saliency: int) -> None:
             "holdout_log_loss": run["val"]["log_loss"],
             "n_val_samples": len(val),
         }
-        out["context_curve"] = why.context_curve(model, seq, why.subsample(len(seq), n_context, seed=1))
+        ctx = why.subsample(len(seq), n_context, seed=1)
+        out["context_curve"] = why.context_curve(model, seq, ctx, mode="mask")
+        out["context_curve_resampled"] = why.context_curve(model, seq, ctx, mode="resample")
         out["saliency"] = why.saliency_by_lag(model, seq, why.subsample(len(seq), n_saliency, seed=2))
         if run["model"] == "transformer":
             out["attention"] = why.attention_by_lag(model, seq, why.subsample(len(seq), n_saliency, seed=3))
@@ -75,6 +78,18 @@ def run_lgbm(tag: str) -> None:
 def run_markov() -> None:
     cfg, prepared, train_ids, val = why.holdout_data(("current",))
     _save("markov_orders", {"rows": why.markov_orders(cfg, prepared, train_ids, val)})
+
+
+def run_recency() -> None:
+    from configs.config import Config
+    from data_loading.loader import load_train
+
+    cfg = Config()
+    cols = cfg.columns
+    frame = load_train(cfg.paths, cols).sort_values([cols.sequence_id, cols.event_index], kind="stable")
+    table = why.rows_since_last(frame, cols.sequence_id, cols.event, tuple(cfg.samples.eval_prefix_len_range))
+    mi = why.lagged_mutual_information(frame, cols.sequence_id, cols.event, tuple(cfg.samples.eval_prefix_len_range))
+    _save("recency", {"prefix_range": list(cfg.samples.eval_prefix_len_range), "by_event": table, "lagged_mi": mi})
 
 
 # --------------------------------------------------------------------- figures
@@ -100,17 +115,25 @@ def plot() -> None:
     deep = {p.stem[5:]: json.loads(p.read_text()) for p in sorted(OUT.glob("deep_*.json"))}
 
     if deep:
-        fig, ax = plt.subplots(figsize=(6.4, 4))
-        for tag, d in deep.items():
-            c = d["context_curve"]
-            ax.plot([r["rows_visible"] for r in c], [r["log_loss"] for r in c], marker="o", ms=3,
-                    label=LABELS.get(tag, tag))
-        ax.set_xscale("log", base=2)
-        ax.set_xlabel("rows the model may read (older rows masked)")
-        ax.set_ylabel("holdout log loss")
-        ax.set_title("How much history does each model use?")
-        ax.grid(alpha=0.3)
-        ax.legend(fontsize=8)
+        fig, axes = plt.subplots(1, 2, figsize=(11, 4), sharey=True)
+        panels = [
+            ("context_curve_resampled", "older rows replaced by another cutoff's rows"),
+            ("context_curve", "older rows masked as padding"),
+        ]
+        for ax, (key, title) in zip(axes, panels):
+            for tag, d in deep.items():
+                if key not in d:
+                    continue
+                c = d[key]
+                ax.plot([r["rows_visible"] for r in c], [r["log_loss"] for r in c], marker="o", ms=3,
+                        label=LABELS.get(tag, tag))
+            ax.set_xscale("log", base=2)
+            ax.set_xlabel("rows of this cutoff's own history the model sees")
+            ax.set_title(title, fontsize=10)
+            ax.grid(alpha=0.3)
+        axes[0].set_ylabel("holdout log loss")
+        axes[0].legend(fontsize=8)
+        fig.suptitle("How much history does each model use?")
         fig.tight_layout()
         fig.savefig(FIG / "why_context_curve.png", dpi=160)
         plt.close(fig)
@@ -161,6 +184,35 @@ def plot() -> None:
         fig.tight_layout()
         fig.savefig(FIG / "why_lgbm_gain_by_group.png", dpi=160)
         plt.close(fig)
+    recency = OUT / "recency.json"
+    if recency.exists():
+        d = json.loads(recency.read_text())
+        fig, axes = plt.subplots(1, 2, figsize=(12.5, 4))
+        mi = d["lagged_mi"]
+        axes[0].plot([r["lag"] for r in mi], [r["mutual_information"] for r in mi], marker="o", ms=2.5)
+        axes[0].set_yscale("log")
+        axes[0].set_xlabel("k (rows back from the next event; 1 = cutoff row)")
+        axes[0].set_ylabel("I(next event; event k rows back), nats")
+        axes[0].set_title("Information in a single older event", fontsize=10)
+        windows = [int(k.split("_")[1]) for k in next(iter(d["by_event"].values())) if k.startswith("within_")]
+        # the event types whose time_since feature LightGBM uses most, plus the rarest
+        shown = ["MAINTENANCE_CHECK", "RECOVERY", "TEMP_WARNING", "COMPONENT_REPLACED", "LOAD_INCREASE",
+                 "COOLING_FAULT", "PRESSURE_WARNING", "CONTROL_ALERT"]
+        for event in shown:
+            if event in d["by_event"]:
+                v = d["by_event"][event]
+                axes[1].plot(windows, [v[f"within_{w}"] for w in windows], marker="o", ms=3, label=event)
+        axes[1].set_xticks(windows)
+        axes[1].set_ylim(0, 1.02)
+        axes[1].set_xlabel("window (rows, including the cutoff row)")
+        axes[1].set_ylabel("share of cutoffs")
+        axes[1].set_title("Latest occurrence of each type lies inside the window", fontsize=10)
+        axes[1].legend(fontsize=7, loc="upper left", bbox_to_anchor=(1.01, 1.0))
+        for ax in axes:
+            ax.grid(alpha=0.3)
+        fig.tight_layout()
+        fig.savefig(FIG / "why_history_in_the_data.png", dpi=160)
+        plt.close(fig)
     print(f"figures in {FIG}")
 
 
@@ -169,6 +221,7 @@ def main() -> int:
     parser.add_argument("--deep", default=None, help="comma-separated tags of saved holdout deep models")
     parser.add_argument("--lgbm", default=None, help="tag of a saved holdout LightGBM model")
     parser.add_argument("--markov", action="store_true", help="order-k Markov tables on the holdout split")
+    parser.add_argument("--recency", action="store_true", help="rows back to the last occurrence of each event type")
     parser.add_argument("--plot", action="store_true", help="figures from results/why/*.json")
     parser.add_argument("--n_context", type=int, default=30000, help="validation samples for the context curve")
     parser.add_argument("--n_saliency", type=int, default=10000, help="validation samples for saliency/attention")
@@ -180,6 +233,8 @@ def main() -> int:
         run_lgbm(args.lgbm)
     if args.markov:
         run_markov()
+    if args.recency:
+        run_recency()
     if args.plot:
         plot()
     return 0

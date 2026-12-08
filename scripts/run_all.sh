@@ -230,7 +230,7 @@ stage_why_models() {  # ~1.5 h on MPS
 stage_why() {  # needs stage_why_models and the holdout runs of stage_final (~40 min, CPU)
   python scripts/why_analysis.py --deep gru_plain,gru_learned,tf_rope,tf_final,gru_final,lstm_final
   python scripts/why_analysis.py --lgbm lgbm_final
-  python scripts/why_analysis.py --markov --plot
+  python scripts/why_analysis.py --markov --recency --plot
 }
 
 gen_run() {  # gen_run <tag> <model> <params-json> <generation-json> <hypothesis>

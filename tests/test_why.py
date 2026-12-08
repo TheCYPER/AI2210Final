@@ -60,6 +60,27 @@ def test_context_curve_full_window_equals_predict_proba(seq_data, cls_params):
 
 
 @pytest.mark.parametrize("cls_params", [GRU, TF])
+def test_resampled_batch_keeps_recent_rows_and_borrows_older_ones(seq_data, cls_params):
+    _, val = _fit(seq_data, cls_params)
+    idx = np.arange(min(len(val), 16))
+    donor = idx[::-1].copy()
+    own, other = val.batch(idx, 8), val.batch(donor, 8)
+    mixed = why.resampled_batch(val, idx, 8, 3, donor)
+    for key in ("events", "mask", "log_dt"):
+        np.testing.assert_array_equal(mixed[key][:, -3:], own[key][:, -3:])
+        np.testing.assert_array_equal(mixed[key][:, :-3], other[key][:, :-3])
+    np.testing.assert_array_equal(mixed["y"], own["y"])
+
+
+@pytest.mark.parametrize("cls_params", [GRU, TF])
+def test_resampled_context_curve_full_window_equals_predict_proba(seq_data, cls_params):
+    model, val = _fit(seq_data, cls_params)
+    rows = why.context_curve(model, val, np.arange(len(val)), lags=(1, 4), mode="resample")
+    assert rows[-1]["log_loss"] == pytest.approx(log_loss(val.y, model.predict_proba(val)), abs=1e-6)
+    assert rows[0]["log_loss"] < np.log(5) - 0.5
+
+
+@pytest.mark.parametrize("cls_params", [GRU, TF])
 def test_saliency_shares_sum_to_one_and_favour_the_cutoff_row(seq_data, cls_params):
     model, val = _fit(seq_data, cls_params)
     out = why.saliency_by_lag(model, val, np.arange(min(len(val), 200)), batch_size=64)
@@ -90,3 +111,30 @@ def test_feature_group_names():
     assert why.feature_group("numeric__frac_w5_RECOVERY") == "multi_window_counts"
     assert why.feature_group("numeric__since_RECOVERY") == "time_since"
     assert why.feature_group("categorical__event_type_RECOVERY") == "current"
+
+
+def test_rows_since_last_counts_back_from_each_cutoff():
+    import pandas as pd
+
+    # one sequence: A B A C C; cutoffs with prefix length 3..4 are rows 2 and 3
+    frame = pd.DataFrame({"s": ["x"] * 5, "e": list("ABACC")})
+    out = why.rows_since_last(frame, "s", "e", (3, 4), windows=(1, 2))
+    assert out["A"]["median"] in (0.0, 1.0) and out["A"]["within_1"] == 0.5  # distances 0 and 1
+    assert out["B"]["within_1"] == 0.0 and out["B"]["within_2"] == 0.5  # distances 1 and 2
+    assert out["C"]["never"] == 0.5 and out["C"]["p90"] is None  # unseen at row 2, current at row 3
+
+
+def test_lagged_mutual_information_finds_a_copy_at_its_lag():
+    import pandas as pd
+
+    rng = np.random.default_rng(0)
+    seqs = []
+    for i in range(300):
+        e = list(rng.integers(0, 4, size=40))
+        for t in range(3, 40):
+            e[t] = e[t - 3]  # each event repeats the one three rows earlier
+        seqs.append(pd.DataFrame({"s": i, "e": e}))
+    frame = pd.concat(seqs, ignore_index=True)
+    mi = {r["lag"]: r["mutual_information"] for r in why.lagged_mutual_information(frame, "s", "e", (10, 30), max_lag=4)}
+    assert mi[3] == pytest.approx(np.log(4), abs=0.02)
+    assert mi[1] < 0.01 and mi[2] < 0.01
