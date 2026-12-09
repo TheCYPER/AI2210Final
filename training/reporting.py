@@ -21,6 +21,8 @@ def run_header(config: Config, mode: str) -> Dict[str, Any]:
     changed = config.changed_feature_params()
     if changed:
         header["feature_params"] = {k: list(v) if isinstance(v, tuple) else v for k, v in changed.items()}
+    if config.columns.drop:
+        header["dropped_columns"] = list(config.columns.drop)
     return header
 
 

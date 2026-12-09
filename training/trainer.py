@@ -67,9 +67,9 @@ class Trainer:
             y_true=val.y,
             y_proba=val_proba,
             class_names=prepared.vocab.classes,
-            out_dir=f"{cfg.paths.analysis_dir}/holdout_{cfg.models.model_type}",
+            out_dir=f"{cfg.paths.analysis_dir}/holdout_{cfg.prediction_name()}",
         )
-        model_path = f"{cfg.paths.models_dir}/holdout_{cfg.models.model_type}.joblib"
+        model_path = f"{cfg.paths.models_dir}/holdout_{cfg.prediction_name()}.joblib"
         joblib.dump(fitted, model_path)
         logger.info("Pipeline saved to %s", model_path)
         return result

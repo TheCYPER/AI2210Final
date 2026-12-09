@@ -1,0 +1,921 @@
+{
+ "members": [
+  "tf_final",
+  "gru_final",
+  "lstm_final",
+  "lgbm_final"
+ ],
+ "holdout": {
+  "n_samples": 118157,
+  "log_loss": {
+   "tf_final": 1.4071358745363212,
+   "gru_final": 1.4080808057637715,
+   "lstm_final": 1.405975737407927,
+   "lgbm_final": 1.4665009672919154,
+   "blend": 1.396884235718138
+  },
+  "temperature": {
+   "tf_final": {
+    "log_loss_before": 1.4071358745363212,
+    "log_loss_after_crossfit": 1.4063704033865698,
+    "gain": 0.00076547114975134,
+    "temperature_per_fold": [
+     1.0348456496035527,
+     1.0350553315237367,
+     1.0351849035322962,
+     1.0346941924089132,
+     1.0354626435762118
+    ],
+    "temperature_full_holdout": 1.035048713438302,
+    "adopt": false,
+    "rule": "adopt only if the cross-fitted holdout gain exceeds 0.002"
+   },
+   "gru_final": {
+    "log_loss_before": 1.4080808057637715,
+    "log_loss_after_crossfit": 1.4080035685315921,
+    "gain": 7.723723217933909e-05,
+    "temperature_per_fold": [
+     1.0107047736278183,
+     1.0107441382172333,
+     1.011115735293738,
+     1.0111270331072797,
+     1.011325927976018
+    ],
+    "temperature_full_holdout": 1.0110036192169873,
+    "adopt": false,
+    "rule": "adopt only if the cross-fitted holdout gain exceeds 0.002"
+   },
+   "lstm_final": {
+    "log_loss_before": 1.405975737407927,
+    "log_loss_after_crossfit": 1.405927658385125,
+    "gain": 4.807902280190568e-05,
+    "temperature_per_fold": [
+     0.9911245012947427,
+     0.9916107218408672,
+     0.9915079922596638,
+     0.9900056146393323,
+     0.9910785456286224
+    ],
+    "temperature_full_holdout": 0.9910664467696146,
+    "adopt": false,
+    "rule": "adopt only if the cross-fitted holdout gain exceeds 0.002"
+   },
+   "lgbm_final": {
+    "log_loss_before": 1.4665009672919154,
+    "log_loss_after_crossfit": 1.4664366562365512,
+    "gain": 6.431105536419679e-05,
+    "temperature_per_fold": [
+     0.9891006004519561,
+     0.9910577669057034,
+     0.9891797076534379,
+     0.9887746814750499,
+     0.9906341365017575
+    ],
+    "temperature_full_holdout": 0.9897466443000097,
+    "adopt": false,
+    "rule": "adopt only if the cross-fitted holdout gain exceeds 0.002"
+   },
+   "blend": {
+    "log_loss_before": 1.396884235718138,
+    "log_loss_after_crossfit": 1.396862619973321,
+    "gain": 2.1615744816960714e-05,
+    "temperature_per_fold": [
+     0.9941123282499139,
+     0.9940521151900651,
+     0.994407623035714,
+     0.9935990538964444,
+     0.9943920028096155
+    ],
+    "temperature_full_holdout": 0.9941134759515265,
+    "adopt": false,
+    "rule": "adopt only if the cross-fitted holdout gain exceeds 0.002"
+   }
+  },
+  "diversity": {
+   "nll_correlation": {
+    "tf_final": {
+     "tf_final": 0.9999999999999998,
+     "gru_final": 0.9807601473671655,
+     "lstm_final": 0.9787499288188822,
+     "lgbm_final": 0.949067068023523
+    },
+    "gru_final": {
+     "tf_final": 0.9807601473671655,
+     "gru_final": 1.0,
+     "lstm_final": 0.9832563179829025,
+     "lgbm_final": 0.9498893696457221
+    },
+    "lstm_final": {
+     "tf_final": 0.9787499288188821,
+     "gru_final": 0.9832563179829025,
+     "lstm_final": 0.9999999999999998,
+     "lgbm_final": 0.9451573822874583
+    },
+    "lgbm_final": {
+     "tf_final": 0.949067068023523,
+     "gru_final": 0.9498893696457221,
+     "lstm_final": 0.9451573822874583,
+     "lgbm_final": 1.0
+    }
+   },
+   "best_member": "lstm_final",
+   "blend_beats_best_member_share": 0.544927511700534,
+   "oracle_member_log_loss": 1.2354266947931514
+  },
+  "confusion_blend": {
+   "labels": [
+    "COMPONENT_REPLACED",
+    "CONTROL_ALERT",
+    "COOLING_ACTIVATED",
+    "COOLING_FAULT",
+    "EMERGENCY_STOP",
+    "LOAD_DECREASE",
+    "LOAD_INCREASE",
+    "MAINTENANCE_CHECK",
+    "PRESSURE_WARNING",
+    "RECOVERY",
+    "ROUTINE_CHECK",
+    "SENSOR_RESET",
+    "TEMP_WARNING",
+    "VIBRATION_WARNING"
+   ],
+   "matrix": [
+    [
+     419,
+     0,
+     72,
+     254,
+     84,
+     8,
+     79,
+     916,
+     0,
+     2243,
+     0,
+     21,
+     525,
+     618
+    ],
+    [
+     13,
+     0,
+     1,
+     32,
+     7,
+     12,
+     48,
+     164,
+     0,
+     383,
+     0,
+     10,
+     98,
+     195
+    ],
+    [
+     29,
+     0,
+     925,
+     272,
+     109,
+     12,
+     61,
+     470,
+     0,
+     774,
+     0,
+     13,
+     1748,
+     1041
+    ],
+    [
+     63,
+     0,
+     81,
+     8505,
+     141,
+     2,
+     9,
+     955,
+     0,
+     464,
+     0,
+     4,
+     778,
+     293
+    ],
+    [
+     46,
+     0,
+     32,
+     478,
+     979,
+     7,
+     43,
+     1134,
+     0,
+     1120,
+     0,
+     14,
+     480,
+     590
+    ],
+    [
+     28,
+     0,
+     13,
+     58,
+     10,
+     39,
+     86,
+     231,
+     0,
+     1083,
+     0,
+     19,
+     322,
+     465
+    ],
+    [
+     39,
+     0,
+     26,
+     59,
+     31,
+     17,
+     325,
+     418,
+     0,
+     2030,
+     0,
+     39,
+     184,
+     684
+    ],
+    [
+     229,
+     0,
+     173,
+     2394,
+     608,
+     23,
+     156,
+     5747,
+     0,
+     2349,
+     0,
+     38,
+     2298,
+     2637
+    ],
+    [
+     23,
+     0,
+     17,
+     48,
+     10,
+     11,
+     61,
+     201,
+     0,
+     622,
+     0,
+     19,
+     142,
+     350
+    ],
+    [
+     194,
+     0,
+     114,
+     109,
+     113,
+     13,
+     94,
+     319,
+     0,
+     34002,
+     0,
+     66,
+     353,
+     585
+    ],
+    [
+     16,
+     0,
+     10,
+     12,
+     8,
+     10,
+     84,
+     84,
+     0,
+     711,
+     0,
+     16,
+     55,
+     135
+    ],
+    [
+     15,
+     0,
+     13,
+     18,
+     8,
+     6,
+     63,
+     125,
+     0,
+     600,
+     0,
+     360,
+     114,
+     230
+    ],
+    [
+     101,
+     0,
+     537,
+     1254,
+     100,
+     21,
+     74,
+     1732,
+     0,
+     1256,
+     0,
+     37,
+     6917,
+     1863
+    ],
+    [
+     80,
+     0,
+     291,
+     596,
+     213,
+     30,
+     156,
+     2218,
+     0,
+     1674,
+     0,
+     84,
+     1617,
+     6415
+    ]
+   ]
+  },
+  "slices": {
+   "true_event": {
+    "CONTROL_ALERT": {
+     "n": 963,
+     "tf_final": 4.2560640171,
+     "gru_final": 4.2654155457,
+     "lstm_final": 4.363203685,
+     "lgbm_final": 4.4411363344,
+     "blend": 4.287258241
+    },
+    "ROUTINE_CHECK": {
+     "n": 1141,
+     "tf_final": 3.9735003562,
+     "gru_final": 4.053807643,
+     "lstm_final": 3.9071760305,
+     "lgbm_final": 3.9700590312,
+     "blend": 3.9500866802
+    },
+    "PRESSURE_WARNING": {
+     "n": 1504,
+     "tf_final": 3.9432615556,
+     "gru_final": 3.8519340067,
+     "lstm_final": 3.7418906103,
+     "lgbm_final": 3.8908723518,
+     "blend": 3.8301547796
+    },
+    "LOAD_DECREASE": {
+     "n": 2354,
+     "tf_final": 3.5064882248,
+     "gru_final": 3.2010275925,
+     "lstm_final": 3.2258634649,
+     "lgbm_final": 3.3502096953,
+     "blend": 3.2996257858
+    },
+    "SENSOR_RESET": {
+     "n": 1552,
+     "tf_final": 3.2535662463,
+     "gru_final": 3.2150445551,
+     "lstm_final": 3.1395110828,
+     "lgbm_final": 3.2327741447,
+     "blend": 3.1782767354
+    },
+    "LOAD_INCREASE": {
+     "n": 3852,
+     "tf_final": 2.7542420347,
+     "gru_final": 2.8410779004,
+     "lstm_final": 2.6875753367,
+     "lgbm_final": 2.7943602653,
+     "blend": 2.7354959662
+    },
+    "COMPONENT_REPLACED": {
+     "n": 5239,
+     "tf_final": 2.5059688492,
+     "gru_final": 2.5839197486,
+     "lstm_final": 2.5103814269,
+     "lgbm_final": 2.58739579,
+     "blend": 2.5142328044
+    },
+    "EMERGENCY_STOP": {
+     "n": 4923,
+     "tf_final": 2.3778653724,
+     "gru_final": 2.2991398513,
+     "lstm_final": 2.2986933541,
+     "lgbm_final": 2.4867650682,
+     "blend": 2.3070344229
+    },
+    "COOLING_ACTIVATED": {
+     "n": 5454,
+     "tf_final": 2.1767977009,
+     "gru_final": 2.1117534423,
+     "lstm_final": 2.0603307005,
+     "lgbm_final": 2.2412952602,
+     "blend": 2.0983137205
+    },
+    "MAINTENANCE_CHECK": {
+     "n": 16652,
+     "tf_final": 1.5279287513,
+     "gru_final": 1.5645516127,
+     "lstm_final": 1.5501951071,
+     "lgbm_final": 1.6143246431,
+     "blend": 1.5362850437
+    },
+    "VIBRATION_WARNING": {
+     "n": 13374,
+     "tf_final": 1.5709460297,
+     "gru_final": 1.552011242,
+     "lstm_final": 1.4891852116,
+     "lgbm_final": 1.5417011887,
+     "blend": 1.5244799641
+    },
+    "TEMP_WARNING": {
+     "n": 13892,
+     "tf_final": 1.4906551496,
+     "gru_final": 1.4342634446,
+     "lstm_final": 1.4865683404,
+     "lgbm_final": 1.4955186242,
+     "blend": 1.4646360686
+    },
+    "COOLING_FAULT": {
+     "n": 11295,
+     "tf_final": 0.8715154468,
+     "gru_final": 0.9499641267,
+     "lstm_final": 0.9653545368,
+     "lgbm_final": 1.0911999397,
+     "blend": 0.9146317299
+    },
+    "RECOVERY": {
+     "n": 35962,
+     "tf_final": 0.3913764366,
+     "gru_final": 0.4043722941,
+     "lstm_final": 0.4457142705,
+     "lgbm_final": 0.4540422465,
+     "blend": 0.4114449087
+    }
+   },
+   "current_event": {
+    "CONTROL_ALERT": {
+     "n": 960,
+     "tf_final": 1.9569217835,
+     "gru_final": 1.9518136424,
+     "lstm_final": 1.9566851553,
+     "lgbm_final": 2.0056315142,
+     "blend": 1.9433273386
+    },
+    "LOAD_INCREASE": {
+     "n": 3838,
+     "tf_final": 1.9549855594,
+     "gru_final": 1.9578505161,
+     "lstm_final": 1.9499949842,
+     "lgbm_final": 2.0194556229,
+     "blend": 1.9422122339
+    },
+    "LOAD_DECREASE": {
+     "n": 2356,
+     "tf_final": 1.9454096289,
+     "gru_final": 1.9579830805,
+     "lstm_final": 1.9501576757,
+     "lgbm_final": 2.0010513714,
+     "blend": 1.9370116429
+    },
+    "PRESSURE_WARNING": {
+     "n": 1504,
+     "tf_final": 1.9267014226,
+     "gru_final": 1.9310274859,
+     "lstm_final": 1.9202362272,
+     "lgbm_final": 1.9784394877,
+     "blend": 1.913407152
+    },
+    "ROUTINE_CHECK": {
+     "n": 1134,
+     "tf_final": 1.9174561298,
+     "gru_final": 1.9210703379,
+     "lstm_final": 1.9264171348,
+     "lgbm_final": 1.9756086729,
+     "blend": 1.9112854931
+    },
+    "SENSOR_RESET": {
+     "n": 1549,
+     "tf_final": 1.7957395782,
+     "gru_final": 1.8158466891,
+     "lstm_final": 1.8174068897,
+     "lgbm_final": 1.8576461521,
+     "blend": 1.7921004424
+    },
+    "MAINTENANCE_CHECK": {
+     "n": 16646,
+     "tf_final": 1.690092597,
+     "gru_final": 1.688655187,
+     "lstm_final": 1.6887656751,
+     "lgbm_final": 1.7648371271,
+     "blend": 1.6771179474
+    },
+    "COOLING_ACTIVATED": {
+     "n": 5467,
+     "tf_final": 1.6718457684,
+     "gru_final": 1.6705633417,
+     "lstm_final": 1.666050244,
+     "lgbm_final": 1.7482667697,
+     "blend": 1.6538572124
+    },
+    "VIBRATION_WARNING": {
+     "n": 13385,
+     "tf_final": 1.6417938514,
+     "gru_final": 1.6424983157,
+     "lstm_final": 1.6416892854,
+     "lgbm_final": 1.6982760378,
+     "blend": 1.6316598235
+    },
+    "EMERGENCY_STOP": {
+     "n": 4958,
+     "tf_final": 1.5207778978,
+     "gru_final": 1.5329269183,
+     "lstm_final": 1.5275172389,
+     "lgbm_final": 1.6022254886,
+     "blend": 1.5153277326
+    },
+    "TEMP_WARNING": {
+     "n": 13874,
+     "tf_final": 1.5026046943,
+     "gru_final": 1.4991226131,
+     "lstm_final": 1.4980469987,
+     "lgbm_final": 1.5674542337,
+     "blend": 1.4877930394
+    },
+    "COMPONENT_REPLACED": {
+     "n": 5240,
+     "tf_final": 1.4167269923,
+     "gru_final": 1.4198722952,
+     "lstm_final": 1.4190147671,
+     "lgbm_final": 1.489233251,
+     "blend": 1.4075867496
+    },
+    "COOLING_FAULT": {
+     "n": 11308,
+     "tf_final": 1.1385495003,
+     "gru_final": 1.1315314604,
+     "lstm_final": 1.1314935767,
+     "lgbm_final": 1.2075040093,
+     "blend": 1.1239370764
+    },
+    "RECOVERY": {
+     "n": 35938,
+     "tf_final": 1.0159090582,
+     "gru_final": 1.0188766004,
+     "lstm_final": 1.0156282253,
+     "lgbm_final": 1.0567639856,
+     "blend": 1.0103105541
+    }
+   },
+   "prefix_len": {
+    "(88.999, 110.0]": {
+     "n": 27300,
+     "tf_final": 1.3933500168,
+     "gru_final": 1.3950997042,
+     "lstm_final": 1.3929116625,
+     "lgbm_final": 1.4558983707,
+     "blend": 1.3835415539
+    },
+    "(110.0, 130.0]": {
+     "n": 25316,
+     "tf_final": 1.412176464,
+     "gru_final": 1.4135761384,
+     "lstm_final": 1.4128430388,
+     "lgbm_final": 1.4706087056,
+     "blend": 1.4027804089
+    },
+    "(130.0, 150.0]": {
+     "n": 21465,
+     "tf_final": 1.4159188905,
+     "gru_final": 1.416380313,
+     "lstm_final": 1.4163144431,
+     "lgbm_final": 1.4734302501,
+     "blend": 1.4063251307
+    },
+    "(150.0, 170.0]": {
+     "n": 17317,
+     "tf_final": 1.4326955422,
+     "gru_final": 1.4321845512,
+     "lstm_final": 1.4276144394,
+     "lgbm_final": 1.4919825306,
+     "blend": 1.4206184045
+    },
+    "(170.0, 190.0]": {
+     "n": 13498,
+     "tf_final": 1.3946586087,
+     "gru_final": 1.3949320597,
+     "lstm_final": 1.3887250282,
+     "lgbm_final": 1.454055386,
+     "blend": 1.382294258
+    },
+    "(190.0, 220.0]": {
+     "n": 13261,
+     "tf_final": 1.390999858,
+     "gru_final": 1.3927872775,
+     "lstm_final": 1.3923273696,
+     "lgbm_final": 1.4486628369,
+     "blend": 1.3816719441
+    }
+   },
+   "run_length": {
+    "(-0.001, 1.0]": {
+     "n": 70965,
+     "tf_final": 1.6115159882,
+     "gru_final": 1.6134324916,
+     "lstm_final": 1.6111312813,
+     "lgbm_final": 1.6782677657,
+     "blend": 1.6000644837
+    },
+    "(1.0, 2.0]": {
+     "n": 17445,
+     "tf_final": 1.3507003815,
+     "gru_final": 1.3513169102,
+     "lstm_final": 1.3492753421,
+     "lgbm_final": 1.4102032758,
+     "blend": 1.3406978455
+    },
+    "(2.0, 3.0]": {
+     "n": 8449,
+     "tf_final": 1.1043628752,
+     "gru_final": 1.1012925531,
+     "lstm_final": 1.1005868069,
+     "lgbm_final": 1.1510096631,
+     "blend": 1.094502445
+    },
+    "(3.0, 5.0]": {
+     "n": 9037,
+     "tf_final": 0.8895337106,
+     "gru_final": 0.8881771442,
+     "lstm_final": 0.88437625,
+     "lgbm_final": 0.9332711045,
+     "blend": 0.8811524976
+    },
+    "(5.0, 10.0]": {
+     "n": 9299,
+     "tf_final": 0.8303518173,
+     "gru_final": 0.8306814794,
+     "lstm_final": 0.8299423688,
+     "lgbm_final": 0.8673605068,
+     "blend": 0.8251895959
+    },
+    "(10.0, 1000.0]": {
+     "n": 2962,
+     "tf_final": 1.0965002179,
+     "gru_final": 1.0965087079,
+     "lstm_final": 1.09562299,
+     "lgbm_final": 1.1322247426,
+     "blend": 1.0907279916
+    }
+   },
+   "gap": {
+    "(0.049, 0.451]": {
+     "n": 23632,
+     "tf_final": 1.3632242155,
+     "gru_final": 1.36270367,
+     "lstm_final": 1.361774398,
+     "lgbm_final": 1.4208817212,
+     "blend": 1.3522370955
+    },
+    "(0.451, 0.752]": {
+     "n": 23631,
+     "tf_final": 1.3875849279,
+     "gru_final": 1.3898487383,
+     "lstm_final": 1.3869739047,
+     "lgbm_final": 1.4435950808,
+     "blend": 1.3776269648
+    },
+    "(0.752, 1.114]": {
+     "n": 23631,
+     "tf_final": 1.4065118494,
+     "gru_final": 1.4069599195,
+     "lstm_final": 1.4043151667,
+     "lgbm_final": 1.4654265556,
+     "blend": 1.3957703776
+    },
+    "(1.114, 1.684]": {
+     "n": 23631,
+     "tf_final": 1.4284316167,
+     "gru_final": 1.4281676843,
+     "lstm_final": 1.4266565967,
+     "lgbm_final": 1.4887182505,
+     "blend": 1.4177878003
+    },
+    "(1.684, 7.5]": {
+     "n": 23632,
+     "tf_final": 1.4499268107,
+     "gru_final": 1.4527240477,
+     "lstm_final": 1.4501586217,
+     "lgbm_final": 1.5138831538,
+     "blend": 1.4409989629
+    }
+   }
+  }
+ },
+ "test": {
+  "n_prefixes": 900,
+  "scores": {
+   "tf_final": {
+    "log_loss": 1.4275102307602012,
+    "ci95": [
+     1.3415694818315542,
+     1.5113377441244478
+    ],
+    "accuracy": 0.5722222222222222,
+    "blend_minus_this": -0.01207478979176623,
+    "blend_minus_this_ci95": [
+     -0.022454403180237146,
+     -0.0017704992012032748
+    ]
+   },
+   "gru_final": {
+    "log_loss": 1.428790310986982,
+    "ci95": [
+     1.3472901027857336,
+     1.510259626444745
+    ],
+    "accuracy": 0.57,
+    "blend_minus_this": -0.01335487001854731,
+    "blend_minus_this_ci95": [
+     -0.024322258959311432,
+     -0.0030289802552011095
+    ]
+   },
+   "lstm_final": {
+    "log_loss": 1.423750435517738,
+    "ci95": [
+     1.3426283685053304,
+     1.5056694834191249
+    ],
+    "accuracy": 0.57,
+    "blend_minus_this": -0.008314994549303008,
+    "blend_minus_this_ci95": [
+     -0.017835404962365988,
+     0.0007520044850419613
+    ]
+   },
+   "lgbm_final": {
+    "log_loss": 1.4738377154162179,
+    "ci95": [
+     1.3901534017146133,
+     1.5535470000916956
+    ],
+    "accuracy": 0.5544444444444444,
+    "blend_minus_this": -0.05840227444778271,
+    "blend_minus_this_ci95": [
+     -0.08311915487116674,
+     -0.033853016822886266
+    ]
+   },
+   "blend": {
+    "log_loss": 1.4154354409684349,
+    "ci95": [
+     1.333827956305866,
+     1.4964436869641453
+    ],
+    "accuracy": 0.5744444444444444
+   }
+  },
+  "by_true_event": {
+   "COMPONENT_REPLACED": {
+    "n": 50,
+    "tf_final": 2.1984285083,
+    "gru_final": 2.3918542296,
+    "lstm_final": 2.3785776366,
+    "lgbm_final": 2.410764148,
+    "blend": 2.2958021182
+   },
+   "CONTROL_ALERT": {
+    "n": 6,
+    "tf_final": 3.8630463282,
+    "gru_final": 4.0820703575,
+    "lstm_final": 3.9478646957,
+    "lgbm_final": 3.8882112082,
+    "blend": 3.9206712029
+   },
+   "COOLING_ACTIVATED": {
+    "n": 36,
+    "tf_final": 2.3012448423,
+    "gru_final": 2.250559084,
+    "lstm_final": 2.1995186363,
+    "lgbm_final": 2.494377587,
+    "blend": 2.2372902982
+   },
+   "COOLING_FAULT": {
+    "n": 90,
+    "tf_final": 1.0319253595,
+    "gru_final": 1.0923204684,
+    "lstm_final": 1.1209564665,
+    "lgbm_final": 1.2097059171,
+    "blend": 1.0635145801
+   },
+   "EMERGENCY_STOP": {
+    "n": 34,
+    "tf_final": 2.8065620317,
+    "gru_final": 2.676630654,
+    "lstm_final": 2.6534284587,
+    "lgbm_final": 2.7376115775,
+    "blend": 2.6822231776
+   },
+   "LOAD_DECREASE": {
+    "n": 18,
+    "tf_final": 3.6365219479,
+    "gru_final": 3.4492889359,
+    "lstm_final": 3.3428367448,
+    "lgbm_final": 3.2984291385,
+    "blend": 3.4574604848
+   },
+   "LOAD_INCREASE": {
+    "n": 29,
+    "tf_final": 2.1502062339,
+    "gru_final": 2.2781240103,
+    "lstm_final": 2.283081793,
+    "lgbm_final": 2.2920294749,
+    "blend": 2.2221925459
+   },
+   "MAINTENANCE_CHECK": {
+    "n": 123,
+    "tf_final": 1.5974834389,
+    "gru_final": 1.5545472576,
+    "lstm_final": 1.5436222729,
+    "lgbm_final": 1.6135958638,
+    "blend": 1.5585710532
+   },
+   "PRESSURE_WARNING": {
+    "n": 12,
+    "tf_final": 4.1922347516,
+    "gru_final": 4.0765377555,
+    "lstm_final": 4.1170654366,
+    "lgbm_final": 4.3087015146,
+    "blend": 4.1248088633
+   },
+   "RECOVERY": {
+    "n": 283,
+    "tf_final": 0.4193224774,
+    "gru_final": 0.4430379413,
+    "lstm_final": 0.4302548747,
+    "lgbm_final": 0.4206118265,
+    "blend": 0.4246851545
+   },
+   "ROUTINE_CHECK": {
+    "n": 14,
+    "tf_final": 3.5018247263,
+    "gru_final": 3.4545501746,
+    "lstm_final": 3.3861460907,
+    "lgbm_final": 3.8189766492,
+    "blend": 3.440898346
+   },
+   "SENSOR_RESET": {
+    "n": 12,
+    "tf_final": 3.6125455955,
+    "gru_final": 3.6389068994,
+    "lstm_final": 3.6401203001,
+    "lgbm_final": 3.6370632079,
+    "blend": 3.603181685
+   },
+   "TEMP_WARNING": {
+    "n": 91,
+    "tf_final": 1.4479613956,
+    "gru_final": 1.3658767816,
+    "lstm_final": 1.4172803397,
+    "lgbm_final": 1.3882125179,
+    "blend": 1.4022086487
+   },
+   "VIBRATION_WARNING": {
+    "n": 102,
+    "tf_final": 1.5990078557,
+    "gru_final": 1.5833927665,
+    "lstm_final": 1.5784422934,
+    "lgbm_final": 1.6896896432,
+    "blend": 1.5788818772
+   }
+  }
+ }
+}

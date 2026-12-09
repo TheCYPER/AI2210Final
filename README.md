@@ -12,6 +12,10 @@ requires an autoregressive **event-sequence generation** study.
   fitted on the training side of each split only; the test set is scored
   once per final model and never used for training or model selection.
 
+The project story in report order (EDA → columns → tree baseline → GRU/LSTM →
+Transformer → ensemble), with every number traced to a file, is in
+[`docs/narrative.md`](docs/narrative.md).
+
 ## Setup
 
 ```bash
@@ -46,6 +50,10 @@ Everything reported in the write-up is run by one script; each run is logged to
 scripts/run_all.sh                       # all stages: baselines lgbm deep generate summary
 scripts/run_all.sh lgbm summary          # or pick stages
 scripts/run_all.sh deep_cv summary      # optional: 5-fold CV of Transformer, GRU and LSTM (~7 h on MPS)
+scripts/run_all.sh final                 # tuned final models (holdout + test) and their blend (~7 h on MPS)
+scripts/run_all.sh why_models why        # reference models and probes of what history the models use
+python scripts/final_analysis.py         # error analysis, calibration and test intervals of the final blend
+python scripts/ensemble_size.py          # holdout: blends of 2-7 saved members (needs final + why_models)
 ```
 
 Deep-model ablation switches (`--params`): `use_sensors`, `use_time_gap`,
@@ -108,6 +116,12 @@ stage reproduces the blend of the three final models.
 Useful overrides: `--params '{"order": 2}'` (deep models also accept any
 training setting, e.g. `'{"lr": 3e-4, "window": 128}'`), `--features current,lags,time_gaps`,
 `--apply_tune_results outputs/metrics/tune_markov.json`.
+`--drop_columns telemetry_ch_1,telemetry_ch_2,telemetry_ch_3,telemetry_ch_4,ambient_index`
+removes raw side columns from every representation, including the rolling
+features built from them (the EDA finds these five carry no information about
+the next event; dropping them from the final LightGBM gives 1.4658 against
+1.4665, paired 95% CI −0.0013 to −0.0002, row 192 of `experiments.md`).
+Dropped columns are recorded in the run file and the log row.
 
 Tuning (`--mode tune`, search spaces in `TuningConfig.search_spaces`) separates
 two choices. `--sampler` decides which configuration to try next: `random`,
@@ -164,8 +178,9 @@ run to [`experiments.md`](experiments.md), the results table used in the report.
 | blend (0.66 transformer + 0.26 gru + 0.08 lgbm) | the three models' saved predictions | **1.4170** | — | — | — |
 
 LightGBM's CV and test rows use the Optuna-tuned parameters (tuned holdout
-1.4776); its holdout row and the deep models use the defaults. The blend's test
-score has not been run; its holdout score is cross-fitted.
+1.4776); its holdout row and the deep models use the defaults. This table
+shows the default configurations; the tuned final models and their blend
+(holdout 1.3969, test 1.4154) are under *Final models and blend* below.
 
 † The deep models' CV ran on a CUDA GPU; their holdout and test numbers come
 from Apple MPS. The two are not bit-identical: fold 1 of the CV is the holdout split, and the same
@@ -252,6 +267,138 @@ fourth GRU layer, 5 and 6 Transformer layers, a higher Transformer learning
 rate, the `last` readout, and half the recurrent learning rate with a 60-epoch
 limit. None gives a gain that clears seed noise; the largest, half the GRU
 learning rate, is −0.0021 for 44 epochs instead of 30.
+
+### Final models and blend
+
+`scripts/run_all.sh final` refits the best configuration of each model family
+once on the holdout split (for the blend weights) and once on all training
+sequences (for the test set), then blends them:
+
+- `tf_final`, `gru_final`, `lstm_final`: the picked settings above plus `"position": "learned"`, window 64;
+- `lgbm_final`: the Optuna-tuned parameters with all six feature groups plus `multi_window_counts`.
+
+The mixture weights are fitted on the holdout predictions only; the blend's
+holdout score is cross-fitted (weights fitted on four fifths of the validation
+sequences, scored on the fifth), and `--mode blend_test` applies the saved
+weights to the test predictions without fitting anything. The test set was
+scored once, after every choice was fixed. Run `python scripts/final_analysis.py`
+for the tables and figures below (`results/final/final_analysis.md`).
+
+| model | holdout | test | test 95% CI | test accuracy | blend − model on test (paired 95% CI) |
+|---|---|---|---|---|---|
+| tf_final | 1.4071 | 1.4275 | 1.342–1.511 | 0.572 | −0.0121 (−0.0225 to −0.0018) |
+| gru_final | 1.4081 | 1.4288 | 1.347–1.510 | 0.570 | −0.0134 (−0.0243 to −0.0030) |
+| lstm_final | 1.4060 | 1.4238 | 1.343–1.506 | 0.570 | −0.0083 (−0.0178 to +0.0008) |
+| lgbm_final | 1.4665 | 1.4738 | 1.390–1.554 | 0.554 | −0.0584 (−0.0831 to −0.0339) |
+| **blend** (0.372 tf + 0.234 gru + 0.372 lstm + 0.022 lgbm) | **1.3969** | **1.4154** | 1.334–1.496 | 0.574 | — |
+
+Test intervals are bootstraps over the 900 test prefixes. A single test score
+is uncertain to about ±0.08, but the paired differences are much tighter
+because every model is scored on the same prefixes: the blend beats the
+Transformer and the GRU on test, and its gain over the LSTM (−0.008, the same
+size as on the holdout split) is not resolved by 900 prefixes.
+
+**Ensemble size.** `python scripts/ensemble_size.py` blends the four final
+members and the three reference models of `why_models` on the holdout split
+(`results/final/ensemble_size.md`). Cross-fitted weighted blends of 4, 5 and
+7 members score 1.3969, 1.3964 and 1.3961: three more members gain 0.0008,
+under the seed spread of one run (0.002–0.006), and the reference models have
+no test predictions. Equal-weight averages are best with 3–5 members
+(1.3969–1.3971) and worse with all 7 (1.4014). The final blend keeps the four.
+
+**LightGBM barely enters the blend** (weight 0.022, against 0.08 in the blend
+of the default models). Its per-sample loss is the least correlated with the
+others (0.95 against 0.98 among the networks), but it is 0.06 nats worse, and
+with learned position vectors the networks already capture what its count and
+time-since features add (see *What history the models use* below).
+
+**Temperature scaling is not used.** A single temperature fitted by
+cross-fitting on the holdout split changes no model by more than 0.0008
+(fitted T between 0.99 and 1.035), under the 0.002 that was set in advance as
+the bar for adopting it. Training on log loss with early stopping on log loss
+already gives calibrated probabilities (holdout ECE 0.006 for the blend; see
+`results/figures/final_reliability.png`).
+
+**Where the loss comes from** (holdout, blend; `results/figures/final_nll_by_class.png`,
+`final_confusion_blend.png`, `final_nll_slices.png`):
+
+- *Rare next events.* The nine least frequent classes are 23% of the cutoffs
+  but 45% of the loss; each is predicted only 0.5–1.1 nats better than its base
+  rate. RECOVERY is 30% of the cutoffs and 9% of the loss (0.41 nats, 95%
+  top-1 recall). As the top-1 guess, most rare events are assigned to RECOVERY,
+  as expected from a well-calibrated model of a skewed distribution.
+- *Change points.* Right after the current event has changed (run length 1)
+  the loss is 1.60; inside a run of 5–10 equal events it is 0.83, and past 10
+  it rises again (1.09) as runs end at unpredictable points.
+- *Time gaps.* Loss rises steadily with the gap to the previous row, from 1.35
+  in the shortest fifth to 1.44 in the longest.
+- *Prefix length.* No trend between 90 and 220 rows (1.38–1.42): a longer
+  history does not make the next event easier to predict.
+- *Diversity.* The blend beats the best member on 54.5% of samples. Picking
+  the best member per sample (an unreachable oracle) would score 1.235, so the
+  members disagree a lot sample by sample, but not in a way a fixed weighting
+  can use.
+
+### What history the models use
+
+`scripts/run_all.sh why_models why` trains three reference models on the
+holdout split (`gru_plain`: GRU defaults; `gru_learned`: the same plus
+`"position": "learned"`; `tf_rope`: Transformer defaults) and runs
+`scripts/why_analysis.py` on them and on the final models. Nothing in it reads
+the test set. Outputs: `results/why/*.json`, figures `results/figures/why_*.png`.
+
+**The data: the next event depends on about the last 35 rows.** The mutual
+information between the next event and the event k rows earlier falls from
+0.39 nats (k = 1) to 0.055 (k = 20), bends there, and reaches a floor of about
+0.006 nats by k ≈ 35, which is information about the sequence as a whole
+(`why_history_in_the_data.png`, left). An order-k Markov table on event types
+alone stops improving at k = 3 (1.652; order 4: 1.742, too sparse), so the
+older rows do not matter as exact patterns: they matter through *which event
+types occurred recently and how long ago*. For the event types whose
+time-since feature LightGBM uses most, the latest occurrence lies inside a
+16-row window at only 34–66% of the cutoffs, inside 48 rows at 58–91%
+(right panel).
+
+**LightGBM relies on exactly that summary.** By split gain its features are
+count shares over windows (46%: 5 rows 24%, 10 rows 7%, 20 rows 11%, 40 rows 4%)
+and time since the latest event of each type (27%); the last three events
+as such get 2% (`why_lgbm_gain_by_group.png`). Dropping the count shares or the
+time-since group costs 0.030 and 0.025 (rows 25 and 26 of `experiments.md`),
+dropping the lags 0.003.
+
+**The networks use the same range.** When the rows older than the last k are
+replaced by another cutoff's rows (left panel of `why_context_curve.png`),
+every network gains 0.09–0.13 between 24 and 48 rows of its own history and at
+most 0.001 beyond 48. Masking the old rows as padding instead (right panel)
+approaches the same curve from about 24 rows up, but below that it is also telling the model it is at the start
+of a sequence, which costs on its own (up to 3.58 nats with one row, worse than
+a uniform guess). By gradient × input, 70–74% of the attribution falls on the
+last 16 rows and 17–21% on rows 16–31, the same in every model.
+
+**Why a short window is enough, and why a longer one hurts the plain GRU.**
+The window sweeps above give the plain GRU its best score at 32–36 rows
+(1.424–1.426) and 1.445 at 64, while 16 rows lose 0.05. This matches the data:
+a 32–36-row window holds nearly all the information, and inside it "this event
+type occurred somewhere in the window" is itself a recency feature. At 64
+rows the same memory no longer separates recent from older events, unless the
+model knows where each row sits.
+
+**What learned position vectors add.** With rows-back vectors the GRU reaches
+1.4145 against 1.4451 without them (−0.031), and longer windows stop hurting
+(1.411–1.414 from 48 to 128 rows). The probes locate the gain: with 24 rows of
+own history the two GRUs score the same (1.549 against 1.540), and the gap
+opens at 32 rows (−0.018) and 48 rows (−0.030). The vectors do not move the
+attribution (both GRUs: 70–72% on the last 16 rows); they let the network use
+rows 24–48 back better, the range where it matters whether an event is 20 or 40
+rows old. In the Transformer the effect is visible in the attention
+(`why_attention_by_lag.png`): with learned vectors, the first layer's
+attention drops by a factor of about ten at 20 rows back and layers 2–3 drop
+as sharply between 22 and 37 rows, at the knee and the floor of the information
+curve, so the model has learned count windows with sharp edges; the last layer
+spreads over the whole window. With RoPE the attention decays smoothly with distance and has no such
+edges, and the last layer gives half as much weight to rows beyond 32 (7% against
+15%). Both kinds of position code give distance, but RoPE puts it only into
+the attention weights, while learned vectors add it to every row's content.
 
 ## Architecture
 

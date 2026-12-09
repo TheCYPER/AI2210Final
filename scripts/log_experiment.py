@@ -78,6 +78,8 @@ def main() -> None:
     setting = f"{result['model']} {json.dumps(result.get('params', {}), sort_keys=True)}; features={','.join(result.get('feature_groups', []))}"
     if result.get("feature_params"):
         setting += f"; feature_params={json.dumps(result['feature_params'], sort_keys=True)}"
+    if result.get("dropped_columns"):
+        setting += f"; drop={','.join(result['dropped_columns'])}"
     row = (
         f"| {next_id} | {datetime.now():%Y-%m-%d %H:%M} | {result['mode']} | {clean(setting)} "
         f"| {clean(args.hypothesis)} | {clean(args.change)} | {score_str} | {delta} |  "

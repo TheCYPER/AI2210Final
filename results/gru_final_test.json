@@ -1,0 +1,171 @@
+{
+  "run_id": "20261208-200559",
+  "mode": "test",
+  "model": "gru",
+  "params": {
+    "window": 64,
+    "d_model": 128,
+    "hidden": 96,
+    "num_layers": 3,
+    "event_dim": 32,
+    "cat_dim": 8,
+    "dropout": 0.16536130326296872,
+    "event_only": false,
+    "lr": 0.0003,
+    "weight_decay": 0.01,
+    "readout": "attn",
+    "position": "learned"
+  },
+  "feature_groups": [
+    "current"
+  ],
+  "eval_prefix_len_range": [
+    90,
+    220
+  ],
+  "train_max_samples_per_seq": null,
+  "test": {
+    "log_loss": 1.428790310986982,
+    "accuracy": 0.57,
+    "top3_accuracy": 0.8022222222222222,
+    "n_samples": 900
+  },
+  "model_report": {
+    "epochs_run": 26,
+    "best_epoch": 21,
+    "best_stop_log_loss": 1.4058,
+    "n_parameters": 202895,
+    "history": [
+      {
+        "epoch": 1,
+        "train_loss": 1.6419711164461814,
+        "val_log_loss": 1.5201400187701555
+      },
+      {
+        "epoch": 2,
+        "train_loss": 1.5665263940103256,
+        "val_log_loss": 1.4855316812204244
+      },
+      {
+        "epoch": 3,
+        "train_loss": 1.5404278627774928,
+        "val_log_loss": 1.4647860223383407
+      },
+      {
+        "epoch": 4,
+        "train_loss": 1.524626987377614,
+        "val_log_loss": 1.453854805054861
+      },
+      {
+        "epoch": 5,
+        "train_loss": 1.5125663716135627,
+        "val_log_loss": 1.4430980317627102
+      },
+      {
+        "epoch": 6,
+        "train_loss": 1.5014193618699279,
+        "val_log_loss": 1.4335687227023965
+      },
+      {
+        "epoch": 7,
+        "train_loss": 1.4931852271560249,
+        "val_log_loss": 1.4296514515321124
+      },
+      {
+        "epoch": 8,
+        "train_loss": 1.485635093789447,
+        "val_log_loss": 1.4233695915667857
+      },
+      {
+        "epoch": 9,
+        "train_loss": 1.4803975495219401,
+        "val_log_loss": 1.4189724894383942
+      },
+      {
+        "epoch": 10,
+        "train_loss": 1.4760937708273962,
+        "val_log_loss": 1.4158717020762683
+      },
+      {
+        "epoch": 11,
+        "train_loss": 1.472390590655504,
+        "val_log_loss": 1.4166452677065504
+      },
+      {
+        "epoch": 12,
+        "train_loss": 1.4695640779186552,
+        "val_log_loss": 1.4132301981123858
+      },
+      {
+        "epoch": 13,
+        "train_loss": 1.4669913667381007,
+        "val_log_loss": 1.4106819154804
+      },
+      {
+        "epoch": 14,
+        "train_loss": 1.4640760123588261,
+        "val_log_loss": 1.4101020517001346
+      },
+      {
+        "epoch": 15,
+        "train_loss": 1.462473327874798,
+        "val_log_loss": 1.4104536717774074
+      },
+      {
+        "epoch": 16,
+        "train_loss": 1.4605261038194972,
+        "val_log_loss": 1.4088246897912333
+      },
+      {
+        "epoch": 17,
+        "train_loss": 1.458812872323596,
+        "val_log_loss": 1.407768065804164
+      },
+      {
+        "epoch": 18,
+        "train_loss": 1.4571727823181406,
+        "val_log_loss": 1.4104613369438124
+      },
+      {
+        "epoch": 19,
+        "train_loss": 1.4555035397290166,
+        "val_log_loss": 1.4077765181640904
+      },
+      {
+        "epoch": 20,
+        "train_loss": 1.4541134942918803,
+        "val_log_loss": 1.4097339611321975
+      },
+      {
+        "epoch": 21,
+        "train_loss": 1.4528985941189412,
+        "val_log_loss": 1.4057648266365612
+      },
+      {
+        "epoch": 22,
+        "train_loss": 1.4512688437513,
+        "val_log_loss": 1.4078743127208533
+      },
+      {
+        "epoch": 23,
+        "train_loss": 1.450616687578673,
+        "val_log_loss": 1.4075489601374438
+      },
+      {
+        "epoch": 24,
+        "train_loss": 1.449121857515488,
+        "val_log_loss": 1.4077952962083689
+      },
+      {
+        "epoch": 25,
+        "train_loss": 1.4482309443157433,
+        "val_log_loss": 1.408696179352332
+      },
+      {
+        "epoch": 26,
+        "train_loss": 1.4474973680851977,
+        "val_log_loss": 1.4088203020751602
+      }
+    ]
+  }
+}

@@ -149,7 +149,7 @@ def sensor_rolling(frame: pd.DataFrame, ctx: FeatureContext) -> GroupOutput:
     """Rolling mean of each sensor over W rows and the current deviation from it."""
     keys = _seq_keys(frame, ctx)
     window = ctx.features.window
-    sensors = [c for c in SENSOR_COLUMNS if c in frame.columns]
+    sensors = [c for c in SENSOR_COLUMNS if c in frame.columns and c not in ctx.columns.drop]
     values = frame[sensors]
     sums = _window_sum(values.fillna(0.0), keys, window)
     counts = _window_sum(values.notna().astype(np.float32), keys, window)
