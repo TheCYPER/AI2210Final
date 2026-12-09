@@ -12,6 +12,10 @@ requires an autoregressive **event-sequence generation** study.
   fitted on the training side of each split only; the test set is scored
   once per final model and never used for training or model selection.
 
+The project story in report order (EDA → columns → tree baseline → GRU/LSTM →
+Transformer → ensemble), with every number traced to a file, is in
+[`docs/narrative.md`](docs/narrative.md).
+
 ## Setup
 
 ```bash
@@ -49,6 +53,7 @@ scripts/run_all.sh deep_cv summary      # optional: 5-fold CV of Transformer, GR
 scripts/run_all.sh final                 # tuned final models (holdout + test) and their blend (~7 h on MPS)
 scripts/run_all.sh why_models why        # reference models and probes of what history the models use
 python scripts/final_analysis.py         # error analysis, calibration and test intervals of the final blend
+python scripts/ensemble_size.py          # holdout: blends of 2-7 saved members (needs final + why_models)
 ```
 
 Deep-model ablation switches (`--params`): `use_sensors`, `use_time_gap`,
@@ -111,6 +116,12 @@ stage reproduces the blend of the three final models.
 Useful overrides: `--params '{"order": 2}'` (deep models also accept any
 training setting, e.g. `'{"lr": 3e-4, "window": 128}'`), `--features current,lags,time_gaps`,
 `--apply_tune_results outputs/metrics/tune_markov.json`.
+`--drop_columns telemetry_ch_1,telemetry_ch_2,telemetry_ch_3,telemetry_ch_4,ambient_index`
+removes raw side columns from every representation, including the rolling
+features built from them (the EDA finds these five carry no information about
+the next event; dropping them from the final LightGBM gives 1.4658 against
+1.4665, paired 95% CI −0.0013 to −0.0002, row 192 of `experiments.md`).
+Dropped columns are recorded in the run file and the log row.
 
 Tuning (`--mode tune`, search spaces in `TuningConfig.search_spaces`) separates
 two choices. `--sampler` decides which configuration to try next: `random`,
@@ -286,6 +297,14 @@ is uncertain to about ±0.08, but the paired differences are much tighter
 because every model is scored on the same prefixes: the blend beats the
 Transformer and the GRU on test, and its gain over the LSTM (−0.008, the same
 size as on the holdout split) is not resolved by 900 prefixes.
+
+**Ensemble size.** `python scripts/ensemble_size.py` blends the four final
+members and the three reference models of `why_models` on the holdout split
+(`results/final/ensemble_size.md`). Cross-fitted weighted blends of 4, 5 and
+7 members score 1.3969, 1.3964 and 1.3961: three more members gain 0.0008,
+under the seed spread of one run (0.002–0.006), and the reference models have
+no test predictions. Equal-weight averages are best with 3–5 members
+(1.3969–1.3971) and worse with all 7 (1.4014). The final blend keeps the four.
 
 **LightGBM barely enters the blend** (weight 0.022, against 0.08 in the blend
 of the default models). Its per-sample loss is the least correlated with the
