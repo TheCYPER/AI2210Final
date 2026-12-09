@@ -54,6 +54,7 @@ scripts/run_all.sh final                 # tuned final models (holdout + test) a
 scripts/run_all.sh why_models why        # reference models and probes of what history the models use
 python scripts/final_analysis.py         # error analysis, calibration and test intervals of the final blend
 python scripts/ensemble_size.py          # holdout: blends of 2-7 saved members (needs final + why_models)
+python scripts/generation_structure.py   # longer-range diagnostics of the saved rollouts (needs generate)
 ```
 
 Deep-model ablation switches (`--params`): `use_sensors`, `use_time_gap`,
@@ -172,7 +173,7 @@ run to [`experiments.md`](experiments.md), the results table used in the report.
 | uniform | nothing | 2.6391 | — | 2.6391 | ~2.64 |
 | prior | class frequency | 2.1655 | — | — | — |
 | markov (order 1) | previous event | 1.7728 | 1.7746 ± 0.0032 | 1.8071 | ~1.81 |
-| logreg | current row | 1.7247 | 1.7283 ± 0.0036 | 1.7529 | ~1.75 |
+| logreg | current row | 1.7247 | 1.7283 ± 0.0036 | 1.7526 | ~1.75 |
 | lgbm | all 6 causal feature groups | 1.4808 | 1.4808 ± 0.0021 | 1.4809 | — |
 | gru | last 64 raw rows | 1.4451 | 1.4479 ± 0.0026 † | 1.4644 | — |
 | lstm | last 64 raw rows | 1.4455 | 1.4466 ± 0.0029 † | — | — |
@@ -473,6 +474,28 @@ spreads over the whole window. With RoPE the attention decays smoothly with dist
 edges, and the last layer gives half as much weight to rows beyond 32 (7% against
 15%). Both kinds of position code give distance, but RoPE puts it only into
 the attention weights, while learned vectors add it to every row's content.
+
+### Generated sequences: longer-range structure
+
+`--mode generate` scores marginals, 2/3-grams, diversity and memorisation
+(`results/summary.md`). `python scripts/generation_structure.py` adds three
+checks that reach further, from the saved rollouts (200 holdout prefixes × 10
+samples × 30 steps; `results/generation/structure.md`,
+`results/figures/generation_structure.png`):
+
+- *Lag-k pair JSD* (events k steps apart, k ≤ 16; mean of 20 size-matched
+  subsets). The event-only Transformer at temperature 1.0 stays at the
+  real-vs-real floor at every lag (lag 8: 0.0143 vs 0.0124, one-subset SD
+  0.0016). The order-1 Markov chain matches lag 1 (0.0125) but is 2× the floor
+  at lag 2 and about 4× at lags 4 and 8: realistic transitions, unrealistic
+  ordering. Temperature 0.8 and top-k 5 are 2.5–5× the floor up to lag 8.
+- *Run-length JSD* (bursts of one repeated event): Transformer and GRU at the
+  floor (0.0009 vs 0.0011); truncated decoding makes bursts too long (0.006).
+- *Prefix-affinity gain*: how much more a 10-step block resembles its own
+  prefix's event mix than the other prefixes' (0 = it no longer reflects which
+  system it continues). Real continuations: 0.029 ± 0.010 in steps 1–10. The
+  networks match that (0.029–0.030); the Markov chain reaches 0.017 ± 0.004 and
+  is at 0.001 ± 0.004 by steps 21–30 (Transformer 0.012 ± 0.005).
 
 ## Architecture
 
