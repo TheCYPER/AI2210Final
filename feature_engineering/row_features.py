@@ -99,15 +99,35 @@ def time_gaps(frame: pd.DataFrame, ctx: FeatureContext) -> GroupOutput:
     return GroupOutput(cols, FeatureSpec(numeric=tuple(cols)))
 
 
-def window_event_counts(frame: pd.DataFrame, ctx: FeatureContext) -> GroupOutput:
-    """Fraction of each event type among the last W events (inclusive)."""
+def _class_fractions(frame: pd.DataFrame, ctx: FeatureContext, window: int) -> Dict[str, np.ndarray]:
+    """Per event type: its share among the last `window` events (inclusive), as frac_w<window>_<type>."""
     keys = _seq_keys(frame, ctx)
-    window = ctx.features.window
     codes = ctx.vocab.encode(frame[ctx.columns.event].to_numpy())
     onehot = pd.DataFrame(np.eye(ctx.vocab.size, dtype=np.float32)[codes], columns=ctx.vocab.classes)
     counts = _window_sum(onehot, keys, window)
     seen = np.minimum(frame.groupby(ctx.columns.sequence_id, sort=False).cumcount().to_numpy() + 1, window)
-    cols = {f"frac_w{window}_{e}": (counts[e].to_numpy() / seen) for e in ctx.vocab.classes}
+    return {f"frac_w{window}_{e}": (counts[e].to_numpy() / seen) for e in ctx.vocab.classes}
+
+
+def window_event_counts(frame: pd.DataFrame, ctx: FeatureContext) -> GroupOutput:
+    """Fraction of each event type among the last W events (inclusive)."""
+    cols = _class_fractions(frame, ctx, ctx.features.window)
+    return GroupOutput(cols, FeatureSpec(numeric=tuple(cols)))
+
+
+def multi_window_event_counts(frame: pd.DataFrame, ctx: FeatureContext) -> GroupOutput:
+    """The same class shares over several windows (FeatureConfig.count_windows).
+
+    One window gives a tree only one length of memory. Shares over a short and
+    a long window as well let it tell what happened just now from what has been
+    going on for a while.
+    """
+    windows = tuple(ctx.features.count_windows)
+    if not windows or min(windows) < 1 or len(set(windows)) != len(windows):
+        raise ValueError(f"count_windows must be distinct positive row counts, got {windows}")
+    cols: Dict[str, np.ndarray] = {}
+    for window in windows:
+        cols.update(_class_fractions(frame, ctx, int(window)))
     return GroupOutput(cols, FeatureSpec(numeric=tuple(cols)))
 
 
@@ -129,7 +149,7 @@ def sensor_rolling(frame: pd.DataFrame, ctx: FeatureContext) -> GroupOutput:
     """Rolling mean of each sensor over W rows and the current deviation from it."""
     keys = _seq_keys(frame, ctx)
     window = ctx.features.window
-    sensors = [c for c in SENSOR_COLUMNS if c in frame.columns]
+    sensors = [c for c in SENSOR_COLUMNS if c in frame.columns and c not in ctx.columns.drop]
     values = frame[sensors]
     sums = _window_sum(values.fillna(0.0), keys, window)
     counts = _window_sum(values.notna().astype(np.float32), keys, window)
@@ -146,6 +166,7 @@ FEATURE_GROUPS: Dict[str, Callable[[pd.DataFrame, FeatureContext], GroupOutput]]
     "lags": event_lags,
     "time_gaps": time_gaps,
     "window_counts": window_event_counts,
+    "multi_window_counts": multi_window_event_counts,
     "time_since": time_since_event,
     "sensor_rolling": sensor_rolling,
 }

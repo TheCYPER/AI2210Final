@@ -10,6 +10,7 @@ from analysis.error_analyzer import run_error_analysis
 from configs.config import Config
 from data_loading import holdout_split
 from training.pipeline import eval_samples, fit_on_sequences, prepare_train, train_samples
+from training.predictions import predictions_path, run_fingerprint, save_holdout_predictions
 from training.reporting import run_header, save_run
 from utils.metrics import compute_metrics
 
@@ -52,13 +53,23 @@ class Trainer:
             "Val log loss %.4f | train log loss %.4f", result["val"]["log_loss"], result["train"]["log_loss"]
         )
         save_run(cfg, result)
+        # Kept for blending (ensembling/): models are never loaded together.
+        save_holdout_predictions(
+            predictions_path(cfg, "holdout", cfg.prediction_name()),
+            val.rows,
+            val.sequence_ids,
+            val.y,
+            val_proba,
+            prepared.vocab.classes,
+            run_fingerprint(cfg),
+        )
         run_error_analysis(
             y_true=val.y,
             y_proba=val_proba,
             class_names=prepared.vocab.classes,
-            out_dir=f"{cfg.paths.analysis_dir}/holdout_{cfg.models.model_type}",
+            out_dir=f"{cfg.paths.analysis_dir}/holdout_{cfg.prediction_name()}",
         )
-        model_path = f"{cfg.paths.models_dir}/holdout_{cfg.models.model_type}.joblib"
+        model_path = f"{cfg.paths.models_dir}/holdout_{cfg.prediction_name()}.joblib"
         joblib.dump(fitted, model_path)
         logger.info("Pipeline saved to %s", model_path)
         return result

@@ -30,6 +30,7 @@ from modeling.prior_model import PriorModel, UniformModel
 LAZY_MODELS: Dict[str, Tuple[str, str]] = {
     "lgbm": ("modeling.lgbm_model:LGBMModel", "lightgbm"),
     "gru": ("modeling.gru_model:GRUModel", "torch"),
+    "lstm": ("modeling.lstm_model:LSTMModel", "torch"),
     "transformer": ("modeling.transformer_model:TransformerModel", "torch"),
 }
 

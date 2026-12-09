@@ -56,6 +56,8 @@ class SequenceInput:
             "nums": np.where(mask[..., None], self.nums[safe], 0.0).astype(np.float32),
             "num_missing": np.where(mask[..., None], self.num_missing[safe], False),
             "log_dt": np.where(mask, self.log_dt[safe], 0.0).astype(np.float32),
+            # 1-based position of the row in its sequence: the cutoff row holds the prefix length.
+            "pos": np.where(mask, positions - self.starts[idx][:, None] + 1, PAD),
             "mask": mask,
         }
         if self.y is not None:

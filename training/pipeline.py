@@ -6,7 +6,7 @@ model.input_kind -> representation -> fit on train samples -> predict.
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Iterable, Optional
+from typing import Any, Callable, Iterable, Optional
 
 import numpy as np
 import pandas as pd
@@ -118,9 +118,14 @@ def fit_pipeline(
     prepared: PreparedData,
     train: SampleSet,
     early_stop: Optional[SampleSet] = None,
+    epoch_callback: Optional[Callable[[int, float], None]] = None,
 ) -> FittedPipeline:
-    """Fit representation + model on `train`; `early_stop` only feeds early stopping."""
+    """Fit representation + model on `train`; `early_stop` only feeds early stopping.
+
+    `epoch_callback(epoch, stop_loss)` is handed to the model (see BaseModel.epoch_callback).
+    """
     model = model_factory(config, prepared.vocab.size)
+    model.epoch_callback = epoch_callback
     ctx = RepresentationContext(prepared.spec, config.columns, prepared.vocab, config.sequence)
     representation = build_representation(model.input_kind, ctx).fit(train)
     train_input = representation.transform(train)
@@ -134,7 +139,12 @@ def fit_pipeline(
     return FittedPipeline(representation=representation, model=model)
 
 
-def fit_on_sequences(config: Config, prepared: PreparedData, sequence_ids: Iterable) -> FittedPipeline:
+def fit_on_sequences(
+    config: Config,
+    prepared: PreparedData,
+    sequence_ids: Iterable,
+    epoch_callback: Optional[Callable[[int, float], None]] = None,
+) -> FittedPipeline:
     """Fit on the given training sequences.
 
     Models that early-stop get their own stopping split carved out of these
@@ -146,5 +156,9 @@ def fit_on_sequences(config: Config, prepared: PreparedData, sequence_ids: Itera
         return fit_pipeline(config, prepared, train_samples(prepared, config, ids))
     fit_ids, stop_ids = holdout_split(ids, config.training.early_stopping_fraction, config.validation.seed)
     return fit_pipeline(
-        config, prepared, train_samples(prepared, config, fit_ids), eval_samples(prepared, config, stop_ids)
+        config,
+        prepared,
+        train_samples(prepared, config, fit_ids),
+        eval_samples(prepared, config, stop_ids),
+        epoch_callback=epoch_callback,
     )

@@ -1,19 +1,25 @@
-"""Exploratory data analysis: summary JSON + a handful of plots in outputs/eda/."""
+"""Exploratory data analysis: summary JSON, detailed report JSON and figures in outputs/eda/.
+
+Two files are written:
+  eda_summary.json  the short overview (sizes, class shares, missing values, column roles)
+  eda_detail.json   the detailed report: position effects, transitions and runs, how far
+                    back the history matters, and what each side column adds once the
+                    current event is known (data_exploration/{structure,history,columns,shift}.py)
+The detailed report reads the training rows and the test prefixes only.
+"""
 
 import logging
 from pathlib import Path
 from typing import Any, Dict
 
-import matplotlib
+import numpy as np
+import pandas as pd
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-
-from configs.config import Config  # noqa: E402
-from data_loading import EventVocab, load_test, load_test_labels, load_train  # noqa: E402
-from utils.io import save_json  # noqa: E402
+from configs.config import Config
+from data_exploration import columns, history, plots, shift, structure
+from data_exploration.table import build_event_table
+from data_loading import EventVocab, load_test, load_test_labels, load_train
+from utils.io import save_json
 
 logger = logging.getLogger("data_exploration.eda")
 
@@ -44,46 +50,47 @@ def _summary(train: pd.DataFrame, test: pd.DataFrame, labels: pd.DataFrame, conf
     }
 
 
-def _transition_matrix(train: pd.DataFrame, vocab: EventVocab, config: Config) -> np.ndarray:
-    cols = config.columns
-    cur = vocab.encode(train[cols.event].to_numpy())
-    nxt = train.groupby(cols.sequence_id)[cols.event].shift(-1)
-    mask = nxt.notna().to_numpy()
-    counts = np.zeros((vocab.size, vocab.size))
-    np.add.at(counts, (cur[mask], vocab.encode(nxt[mask].to_numpy())), 1)
-    return counts / counts.sum(axis=1, keepdims=True)
+def _json_safe(value: Any) -> Any:
+    """Plain Python containers and numbers; a statistic that is undefined (NaN, inf) becomes None."""
+    if isinstance(value, dict):
+        return {str(k): _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    if isinstance(value, np.ndarray):
+        return _json_safe(value.tolist())
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    if isinstance(value, (float, np.floating)):
+        return float(value) if np.isfinite(value) else None
+    return value
 
 
-def _plots(train, test, vocab: EventVocab, config: Config, out: Path) -> None:
-    cols = config.columns
-    fig, ax = plt.subplots(figsize=(9, 4))
-    train[cols.event].value_counts().plot.bar(ax=ax)
-    ax.set_title("Event frequency (train)")
-    fig.tight_layout()
-    fig.savefig(out / "event_frequency.png", dpi=120)
-    plt.close(fig)
-
-    fig, ax = plt.subplots(figsize=(7, 4))
-    ax.hist(train.groupby(cols.sequence_id).size(), bins=40, alpha=0.6, label="train length")
-    ax.hist(test.groupby(cols.sequence_id).size(), bins=40, alpha=0.6, label="test prefix length")
-    ax.legend()
-    ax.set_title("Sequence lengths")
-    fig.tight_layout()
-    fig.savefig(out / "sequence_length.png", dpi=120)
-    plt.close(fig)
-
-    trans = _transition_matrix(train, vocab, config)
-    fig, ax = plt.subplots(figsize=(9, 8))
-    im = ax.imshow(trans, cmap="viridis")
-    ax.set_xticks(range(vocab.size), vocab.classes, rotation=90, fontsize=7)
-    ax.set_yticks(range(vocab.size), vocab.classes, fontsize=7)
-    ax.set_xlabel("next event")
-    ax.set_ylabel("current event")
-    fig.colorbar(im, ax=ax)
-    ax.set_title("P(next | current)")
-    fig.tight_layout()
-    fig.savefig(out / "transition_matrix.png", dpi=120)
-    plt.close(fig)
+def build_detail(train: pd.DataFrame, test: pd.DataFrame, vocab: EventVocab, config: Config) -> Dict[str, Any]:
+    """Detailed report from the training rows and the test prefixes (no labels of the test set)."""
+    cols, cfg = config.columns, config.eda
+    table = build_event_table(train, vocab, config)
+    min_prefix_len = config.samples.eval_prefix_len_range[0]
+    return _json_safe({
+        "classes": list(vocab.classes),
+        "eval_prefix_len_range": list(config.samples.eval_prefix_len_range),
+        "overview": structure.overview(train, test, table, cols),
+        "lengths": structure.lengths(train, test, cols, cfg.position_bucket),
+        "class_share": structure.class_shares(table),
+        "position": structure.position_profile(table, cfg),
+        "transition": structure.transitions(table, cfg),
+        "runs": structure.runs(table),
+        "history": {
+            "lag_information": history.lag_information(table, cfg, min_prefix_len),
+            "seen_recently": history.seen_recently(table, cfg.seen_windows),
+            "sequence_tendency": history.sequence_tendency(table, cfg),
+        },
+        "gap": columns.time_gaps(table, cfg),
+        "categorical": columns.categorical_columns(table, cols, cfg),
+        "numeric": columns.numeric_columns(table, cols, cfg),
+        "train_vs_test": shift.train_vs_test(table, test, vocab, cols),
+    })
 
 
 def run_eda(config: Config) -> Dict[str, Any]:
@@ -95,6 +102,8 @@ def run_eda(config: Config) -> Dict[str, Any]:
     out.mkdir(parents=True, exist_ok=True)
     summary = _summary(train, test, labels, config)
     save_json(summary, str(out / "eda_summary.json"))
-    _plots(train, test, vocab, config, out)
-    logger.info("EDA written to %s", out)
+    detail = build_detail(train, test, vocab, config)
+    save_json(detail, str(out / "eda_detail.json"))
+    plots.draw_all(detail, out)
+    logger.info("EDA written to %s (eda_summary.json, eda_detail.json, %d figures)", out, len(list(out.glob("*.png"))))
     return summary

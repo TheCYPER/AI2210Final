@@ -1,0 +1,82 @@
+{
+  "run_id": "20261207-023244",
+  "mode": "holdout",
+  "model": "lgbm",
+  "params": {
+    "learning_rate": 0.05,
+    "num_leaves": 63,
+    "min_child_samples": 200,
+    "feature_fraction": 0.8,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "lambda_l2": 1.0,
+    "n_estimators": 3000,
+    "early_stopping_rounds": 50,
+    "log_every": 50
+  },
+  "feature_groups": [
+    "current",
+    "lags",
+    "time_gaps",
+    "window_counts",
+    "time_since",
+    "sensor_rolling"
+  ],
+  "eval_prefix_len_range": [
+    90,
+    220
+  ],
+  "train_max_samples_per_seq": null,
+  "n_train_samples": 959058,
+  "fit_seconds": 223.1,
+  "train": {
+    "log_loss": 1.3965780461400141,
+    "accuracy": 0.5371538461538462,
+    "top3_accuracy": 0.8156153846153846,
+    "n_samples": 26000
+  },
+  "val": {
+    "log_loss": 1.5001585588049544,
+    "accuracy": 0.5205531623179329,
+    "top3_accuracy": 0.7819088162360249,
+    "n_samples": 118157
+  },
+  "model_report": {
+    "best_iteration": 261,
+    "top_gain_features": {
+      "numeric__since_RECOVERY": 0.1755,
+      "numeric__since_COOLING_FAULT": 0.1043,
+      "numeric__since_TEMP_WARNING": 0.0495,
+      "categorical__event_type_RECOVERY": 0.0472,
+      "numeric__frac_w12_COOLING_FAULT": 0.0305,
+      "numeric__since_VIBRATION_WARNING": 0.0305,
+      "numeric__since_LOAD_INCREASE": 0.0292,
+      "numeric__frac_w12_RECOVERY": 0.0267,
+      "numeric__frac_w12_TEMP_WARNING": 0.0265,
+      "numeric__since_COMPONENT_REPLACED": 0.0243,
+      "numeric__frac_w12_COMPONENT_REPLACED": 0.0218,
+      "numeric__since_COOLING_ACTIVATED": 0.0213,
+      "numeric__since_MAINTENANCE_CHECK": 0.0196,
+      "numeric__since_EMERGENCY_STOP": 0.0168,
+      "numeric__frac_w12_MAINTENANCE_CHECK": 0.0167,
+      "categorical__event_lag_1_RECOVERY": 0.0139,
+      "numeric__dt_mean_w12": 0.0138,
+      "categorical__event_type_TEMP_WARNING": 0.0131,
+      "numeric__frac_w12_SENSOR_RESET": 0.0128,
+      "numeric__since_SENSOR_RESET": 0.0099,
+      "numeric__frac_w12_COOLING_ACTIVATED": 0.0091,
+      "categorical__subsystem_General": 0.0087,
+      "numeric__vibration_reading_dev": 0.0079,
+      "numeric__load_reading_dev": 0.0077,
+      "numeric__frac_w12_LOAD_INCREASE": 0.0076,
+      "numeric__since_ROUTINE_CHECK": 0.0071,
+      "categorical__event_lag_2_RECOVERY": 0.0069,
+      "categorical__event_type_COMPONENT_REPLACED": 0.0067,
+      "numeric__coolant_flow_roll_mean": 0.0067,
+      "numeric__since_LOAD_DECREASE": 0.0066
+    }
+  },
+  "feature_params": {
+    "window": 12
+  }
+}

@@ -1,0 +1,152 @@
+{
+ "members": [
+  "tf_final",
+  "gru_final",
+  "lstm_final",
+  "lgbm_final",
+  "gru_learned",
+  "tf_rope",
+  "gru_plain"
+ ],
+ "single": {
+  "tf_final": 1.4071358745363212,
+  "gru_final": 1.4080808057637715,
+  "lstm_final": 1.405975737407927,
+  "lgbm_final": 1.4665009672919154,
+  "gru_learned": 1.4145405423709927,
+  "tf_rope": 1.4243216232079703,
+  "gru_plain": 1.4450738332610682
+ },
+ "subsets": [
+  {
+   "k": 1,
+   "n_subsets": 7,
+   "best": 1.405975737407927,
+   "best_members": [
+    "lstm_final"
+   ],
+   "mean": 1.4245184834057094,
+   "spread": 0.06052522988398845
+  },
+  {
+   "k": 2,
+   "n_subsets": 21,
+   "best": 1.3980902153100514,
+   "best_members": [
+    "tf_final",
+    "lstm_final"
+   ],
+   "mean": 1.4108940831755763,
+   "spread": 0.040460024686115315
+  },
+  {
+   "k": 3,
+   "n_subsets": 35,
+   "best": 1.3970554070384966,
+   "best_members": [
+    "tf_final",
+    "gru_final",
+    "lstm_final"
+   ],
+   "mean": 1.4064783201176154,
+   "spread": 0.025016922892469706
+  },
+  {
+   "k": 4,
+   "n_subsets": 35,
+   "best": 1.3968586902393876,
+   "best_members": [
+    "tf_final",
+    "gru_final",
+    "lstm_final",
+    "gru_learned"
+   ],
+   "mean": 1.404265658028952,
+   "spread": 0.015896396004286384
+  },
+  {
+   "k": 5,
+   "n_subsets": 21,
+   "best": 1.3969700845618414,
+   "best_members": [
+    "tf_final",
+    "gru_final",
+    "lstm_final",
+    "gru_learned",
+    "tf_rope"
+   ],
+   "mean": 1.402930547775651,
+   "spread": 0.010822588969163549
+  },
+  {
+   "k": 6,
+   "n_subsets": 7,
+   "best": 1.3991108962235135,
+   "best_members": [
+    "tf_final",
+    "gru_final",
+    "lstm_final",
+    "gru_learned",
+    "tf_rope",
+    "gru_plain"
+   ],
+   "mean": 1.402035866778087,
+   "spread": 0.004928011444187197
+  },
+  {
+   "k": 7,
+   "n_subsets": 1,
+   "best": 1.401394212420068,
+   "best_members": [
+    "tf_final",
+    "gru_final",
+    "lstm_final",
+    "lgbm_final",
+    "gru_learned",
+    "tf_rope",
+    "gru_plain"
+   ],
+   "mean": 1.401394212420068,
+   "spread": 0.0
+  }
+ ],
+ "nested": [
+  {
+   "k": 4,
+   "members": [
+    "tf_final",
+    "gru_final",
+    "lstm_final",
+    "lgbm_final"
+   ],
+   "crossfit_weighted": 1.396884235718138,
+   "equal_average": 1.4015115375459288
+  },
+  {
+   "k": 5,
+   "members": [
+    "tf_final",
+    "gru_final",
+    "lstm_final",
+    "lgbm_final",
+    "gru_learned"
+   ],
+   "crossfit_weighted": 1.3963727117019573,
+   "equal_average": 1.3998653020501777
+  },
+  {
+   "k": 7,
+   "members": [
+    "tf_final",
+    "gru_final",
+    "lstm_final",
+    "lgbm_final",
+    "gru_learned",
+    "tf_rope",
+    "gru_plain"
+   ],
+   "crossfit_weighted": 1.3961380409894306,
+   "equal_average": 1.401394212420068
+  }
+ ]
+}

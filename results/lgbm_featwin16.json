@@ -1,0 +1,82 @@
+{
+  "run_id": "20261207-022850",
+  "mode": "holdout",
+  "model": "lgbm",
+  "params": {
+    "learning_rate": 0.05,
+    "num_leaves": 63,
+    "min_child_samples": 200,
+    "feature_fraction": 0.8,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "lambda_l2": 1.0,
+    "n_estimators": 3000,
+    "early_stopping_rounds": 50,
+    "log_every": 50
+  },
+  "feature_groups": [
+    "current",
+    "lags",
+    "time_gaps",
+    "window_counts",
+    "time_since",
+    "sensor_rolling"
+  ],
+  "eval_prefix_len_range": [
+    90,
+    220
+  ],
+  "train_max_samples_per_seq": null,
+  "n_train_samples": 959058,
+  "fit_seconds": 153.5,
+  "train": {
+    "log_loss": 1.3782954335625741,
+    "accuracy": 0.5413076923076923,
+    "top3_accuracy": 0.8199615384615384,
+    "n_samples": 26000
+  },
+  "val": {
+    "log_loss": 1.493280073884157,
+    "accuracy": 0.5221696556276818,
+    "top3_accuracy": 0.7827805377590833,
+    "n_samples": 118157
+  },
+  "model_report": {
+    "best_iteration": 289,
+    "top_gain_features": {
+      "numeric__since_RECOVERY": 0.1737,
+      "numeric__since_COOLING_FAULT": 0.107,
+      "categorical__event_type_RECOVERY": 0.0518,
+      "numeric__since_TEMP_WARNING": 0.0476,
+      "numeric__since_VIBRATION_WARNING": 0.0296,
+      "numeric__since_LOAD_INCREASE": 0.0277,
+      "numeric__since_COMPONENT_REPLACED": 0.0274,
+      "numeric__frac_w16_TEMP_WARNING": 0.0263,
+      "numeric__frac_w16_MAINTENANCE_CHECK": 0.0221,
+      "numeric__since_COOLING_ACTIVATED": 0.0216,
+      "numeric__frac_w16_COOLING_FAULT": 0.0215,
+      "numeric__frac_w16_COMPONENT_REPLACED": 0.02,
+      "numeric__since_MAINTENANCE_CHECK": 0.0185,
+      "numeric__frac_w16_RECOVERY": 0.0184,
+      "numeric__since_EMERGENCY_STOP": 0.0169,
+      "numeric__dt_mean_w16": 0.0138,
+      "categorical__event_type_TEMP_WARNING": 0.0134,
+      "categorical__event_lag_1_RECOVERY": 0.0133,
+      "numeric__since_SENSOR_RESET": 0.0119,
+      "numeric__frac_w16_COOLING_ACTIVATED": 0.0103,
+      "numeric__vibration_reading_dev": 0.0097,
+      "numeric__frac_w16_LOAD_INCREASE": 0.0096,
+      "numeric__frac_w16_SENSOR_RESET": 0.009,
+      "categorical__subsystem_General": 0.0074,
+      "categorical__event_lag_2_RECOVERY": 0.0073,
+      "numeric__load_reading_dev": 0.0069,
+      "numeric__since_ROUTINE_CHECK": 0.0066,
+      "numeric__since_LOAD_DECREASE": 0.0065,
+      "categorical__event_type_COMPONENT_REPLACED": 0.0063,
+      "numeric__frac_w16_CONTROL_ALERT": 0.0063
+    }
+  },
+  "feature_params": {
+    "window": 16
+  }
+}

@@ -146,6 +146,9 @@ class FeatureConfig:
     groups: Tuple[str, ...] = ("current",)
     lag_k: int = 3
     window: int = 20
+    # Windows of the "multi_window_counts" group: class shares over a short and a long
+    # stretch of history next to the 20 rows of "window_counts".
+    count_windows: Tuple[int, ...] = (5, 10, 40)
 
 
 @dataclass(frozen=True)
@@ -170,6 +173,8 @@ class TrainingConfig:
     lr: float = 1e-3
     weight_decay: float = 1e-4
     grad_clip: float = 1.0
+    # constant | cosine (half a cosine over max_epochs) | plateau (halve after two epochs without improvement)
+    lr_schedule: str = "constant"
     # Models that early-stop hold out this fraction of their *training*
     # sequences as a stopping set, so the reported validation set is untouched.
     early_stopping_fraction: float = 0.1
@@ -207,6 +212,17 @@ def _default_model_params() -> Dict[str, Dict[str, Any]]:
             "dropout": 0.1,
             "event_only": False,
         },
+        # Same sizes as the GRU on purpose: the pair differs only in the recurrent cell.
+        "lstm": {
+            "window": 64,
+            "d_model": 128,
+            "hidden": 128,
+            "num_layers": 2,
+            "event_dim": 32,
+            "cat_dim": 8,
+            "dropout": 0.1,
+            "event_only": False,
+        },
         "transformer": {
             "window": 64,
             "d_model": 128,
@@ -235,6 +251,22 @@ class ModelConfig:
     params: Dict[str, Dict[str, Any]] = field(default_factory=_default_model_params)
 
 
+def _recurrent_search_space() -> Dict[str, Tuple[Any, ...]]:
+    """Shared by GRU and LSTM, so the two are tuned over the same choices.
+
+    The batch size is left out on purpose: it changes how much one epoch learns, and
+    pruning compares trials epoch by epoch.
+    """
+    return {
+        "hidden": ("categorical", [96, 128, 192, 256, 384]),
+        "num_layers": ("int", 1, 3),
+        "dropout": ("float", 0.0, 0.4),
+        "lr": ("log_float", 3e-4, 3e-3),
+        "weight_decay": ("log_float", 1e-5, 1e-2),
+        "readout": ("categorical", ["last", "attn"]),
+    }
+
+
 def _default_search_spaces() -> Dict[str, Dict[str, Tuple[Any, ...]]]:
     # (kind, low, high) with kind in {"int", "float", "log_float"} or
     # ("categorical", [choices]).
@@ -249,21 +281,24 @@ def _default_search_spaces() -> Dict[str, Dict[str, Tuple[Any, ...]]]:
             "feature_fraction": ("float", 0.4, 1.0),
             "lambda_l2": ("log_float", 1e-3, 10.0),
         },
-        "gru": {
-            "window": ("categorical", [32, 64, 128]),
-            "hidden": ("categorical", [64, 128, 256]),
-            "num_layers": ("int", 1, 3),
-            "dropout": ("float", 0.0, 0.3),
-            "lr": ("log_float", 3e-4, 3e-3),
-        },
+        # Deep models: the window stays at 64 (experiments.md rows 50-60: 128 and 220 rows gain
+        # nothing and cost more), so the budget goes to capacity, regularisation and the optimiser.
+        "gru": _recurrent_search_space(),
+        "lstm": _recurrent_search_space(),
         "transformer": {
-            "window": ("categorical", [32, 64, 128]),
-            "d_model": ("categorical", [64, 128, 192]),
+            "d_model": ("categorical", [96, 128, 192]),  # every size splits into 4 or 8 heads of even width
+            "n_heads": ("categorical", [4, 8]),
             "n_layers": ("int", 2, 4),
+            "ff_mult": ("categorical", [2, 4]),
             "dropout": ("float", 0.0, 0.3),
-            "lr": ("log_float", 3e-4, 3e-3),
+            "lr": ("log_float", 3e-4, 2e-3),
+            "weight_decay": ("log_float", 1e-5, 1e-2),
         },
     }
+
+
+TUNING_SAMPLERS: Tuple[str, ...] = ("tpe", "random", "gp")
+TUNING_PRUNERS: Tuple[str, ...] = ("none", "median", "hyperband")
 
 
 @dataclass(frozen=True)
@@ -271,6 +306,13 @@ class TuningConfig:
     n_trials: int = 30
     timeout: Optional[int] = None
     use_cv: bool = False  # False = single grouped holdout (faster)
+    sampler: str = "tpe"  # tpe | random | gp  (hyperparameter_tuning/tuner.py)
+    pruner: str = "median"  # none | median | hyperband
+    # Steps every trial is granted before it can be pruned: epochs of a deep model on a
+    # single split, folds with use_cv. Too few and pruning keeps whatever learns fastest
+    # (a high learning rate), not what ends best.
+    pruner_min_steps: int = 5
+    name: Optional[str] = None  # results go to tune_<name>.json (default: the model name)
     search_spaces: Dict[str, Dict[str, Tuple[Any, ...]]] = field(
         default_factory=_default_search_spaces
     )
@@ -294,6 +336,51 @@ class GenerationConfig:
 
 
 @dataclass(frozen=True)
+class EDAConfig:
+    """Detailed data exploration (data_exploration/).
+
+    It reads the training rows and the test *prefixes* only, never the test
+    labels. Information estimates are plug-in conditional mutual information in
+    nats, each reported next to a shuffled baseline.
+    """
+
+    position_bucket: int = 10  # rows per bucket of the position profile
+    early_rows: int = 30  # "start of a log" in the early-vs-late transition comparison
+    # How far back a single past event still helps; lags reaching before the first
+    # row of the shortest evaluated prefix are skipped.
+    lags: Tuple[int, ...] = (1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 80)
+    seen_windows: Tuple[int, ...] = (4, 8, 16, 32, 64, 128)
+    n_bins: int = 10  # quantile bins for continuous columns
+    shuffle_reps: int = 3  # shuffled baselines averaged per information estimate
+    spike_std: float = 6.0  # a reading further than this from its column mean is a spike
+    autocorr_lags: Tuple[int, ...] = (1, 5, 20)
+    # Per-sequence tendencies: class share in rows [a, b) vs rows >= b of the same log.
+    half_split: Tuple[int, int] = (30, 110)
+    half_min_rows: int = 30
+    gap_bin_width: float = 0.25
+    top_pairs: int = 12  # most correlated numeric column pairs kept in the report
+    max_levels: int = 20  # category values listed per column (most common first)
+    seed: int = 2210
+
+
+@dataclass(frozen=True)
+class EnsembleConfig:
+    """Blend of saved prediction files (ensembling/).
+
+    `models` are prediction-file names: holdout_<name>.npz from --mode train and
+    test_<name>.csv from --mode evaluate. A name is the model type unless the
+    run set `member_name` (CLI --tag), which lets several runs of one model
+    type (other seeds, other windows) be blended.
+    """
+
+    models: Tuple[str, ...] = ("transformer", "gru", "lgbm")
+    member_name: Optional[str] = None
+    # Grouped folds over validation sequences for the cross-fitted blend score.
+    n_folds: int = 5
+    seed: int = 2210
+
+
+@dataclass(frozen=True)
 class Config:
     """Top-level configuration aggregating all sub-configs."""
 
@@ -307,6 +394,12 @@ class Config:
     models: ModelConfig = field(default_factory=ModelConfig)
     tuning: TuningConfig = field(default_factory=TuningConfig)
     generation: GenerationConfig = field(default_factory=GenerationConfig)
+    ensemble: EnsembleConfig = field(default_factory=EnsembleConfig)
+    eda: EDAConfig = field(default_factory=EDAConfig)
+
+    def prediction_name(self) -> str:
+        """Name under which this run's prediction files are saved."""
+        return self.ensemble.member_name or self.models.model_type
 
     def model_params(self, model_type: Optional[str] = None) -> Dict[str, Any]:
         """Return a copy of a model's params (default: the active model)."""
@@ -326,3 +419,16 @@ class Config:
 
     def with_feature_groups(self, groups: Tuple[str, ...]) -> "Config":
         return replace(self, features=replace(self.features, groups=tuple(groups)))
+
+    def changed_feature_params(self) -> Dict[str, Any]:
+        """Feature settings other than the groups, only where they differ from the defaults.
+
+        Run files and prediction files record this instead of every setting, so the
+        ones saved before these settings could be changed still describe a default run.
+        """
+        defaults = FeatureConfig()
+        return {
+            name: getattr(self.features, name)
+            for name in ("lag_k", "window", "count_windows")
+            if getattr(self.features, name) != getattr(defaults, name)
+        }

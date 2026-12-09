@@ -76,6 +76,10 @@ def main() -> None:
     base, next_id = previous(result["mode"])
     delta = f"{score - base:+.4f}" if (base is not None and score is not None) else "—"
     setting = f"{result['model']} {json.dumps(result.get('params', {}), sort_keys=True)}; features={','.join(result.get('feature_groups', []))}"
+    if result.get("feature_params"):
+        setting += f"; feature_params={json.dumps(result['feature_params'], sort_keys=True)}"
+    if result.get("dropped_columns"):
+        setting += f"; drop={','.join(result['dropped_columns'])}"
     row = (
         f"| {next_id} | {datetime.now():%Y-%m-%d %H:%M} | {result['mode']} | {clean(setting)} "
         f"| {clean(args.hypothesis)} | {clean(args.change)} | {score_str} | {delta} |  "

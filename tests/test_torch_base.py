@@ -63,3 +63,33 @@ def test_torch_loop_raises_on_divergence(events, monkeypatch):
     training = TrainingConfig(device="cpu", batch_size=64, max_epochs=2)
     with pytest.raises(RuntimeError, match="diverged"):
         _TinyModel({"window": 4}, vocab.size, training).fit(rep.transform(train))
+
+
+def test_epoch_callback_sees_every_epoch_and_can_abort_training(events):
+    vocab = EventVocab.from_events(events["event_type"])
+    frame, spec = build_row_features(annotate_positions(events, COLS), FeatureContext(COLS, FeatureConfig(), vocab))
+    train_ids, val_ids = holdout_split(frame["sequence_id"].unique(), 0.25, seed=0)
+    rep = build_representation("sequence", RepresentationContext(spec, COLS, vocab, SequenceConfig()))
+    train_samples = make_next_event_samples(frame, vocab, COLS, sequence_ids=train_ids)
+    train = rep.fit(train_samples).transform(train_samples)
+    val = rep.transform(make_next_event_samples(frame, vocab, COLS, sequence_ids=val_ids))
+    training = TrainingConfig(device="cpu", batch_size=64, max_epochs=4, patience=4, lr=1e-2)
+
+    seen = []
+    model = _TinyModel({"window": 4}, vocab.size, training)
+    model.epoch_callback = lambda epoch, stop_loss: seen.append((epoch, stop_loss))
+    model.fit(train, val)
+    assert seen == [(h["epoch"], h["val_log_loss"]) for h in model.history_] and len(seen) == 4
+    assert pickle.loads(pickle.dumps(model)).epoch_callback is None  # a saved model carries no live callback
+
+    class Abort(Exception):
+        pass
+
+    def abort_at_second_epoch(epoch, stop_loss):
+        if epoch == 2:
+            raise Abort
+
+    stopped = _TinyModel({"window": 4}, vocab.size, training)
+    stopped.epoch_callback = abort_at_second_epoch
+    with pytest.raises(Abort):
+        stopped.fit(train, val)

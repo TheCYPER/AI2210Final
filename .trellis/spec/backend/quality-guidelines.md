@@ -50,9 +50,22 @@
 - A change "works" only if it beats the previous best by more than ~2× the
   CV std; log it in `experiments.md` either way (negative results go in the report).
 - Never look at the test score to choose between variants.
+- Blends (`ensembling/`) read saved prediction files, never fitted models.
+  Weights are fitted on holdout predictions; report the cross-fitted score
+  (`val` in `holdout_blend.json`), not the in-sample one. Cross-fitting only
+  removes the bias of choosing the weights; members chosen or tuned on the same
+  holdout split still make it optimistic, so quote the test score as the final
+  number. `blend_test` applies the saved weights and must not fit anything; it
+  refuses a member whose holdout and test runs used different configurations.
+- Prediction files are named by `Config.prediction_name()` (model type, or
+  `--tag`). Give ablations and extra seeds a `--tag`, or they overwrite the
+  reference run's file.
 
 ## Forbidden
 
-- Fitting anything on validation or test rows; using test labels outside `evaluator.py`.
+- Fitting anything on validation or test rows (blend weights on holdout
+  *predictions* are the one exception, reported cross-fitted); using test labels
+  outside `training/evaluator.py` and `ensembling/runner.py:run_blend_test`,
+  both of which read them only to score.
 - Pretrained models / embeddings or external data.
 - Committing data, `outputs/`, or model binaries.

@@ -1,0 +1,72 @@
+{
+  "run_id": "20261208-153401",
+  "mode": "test",
+  "model": "lgbm",
+  "params": {
+    "learning_rate": 0.022895489280381078,
+    "num_leaves": 39,
+    "min_child_samples": 432,
+    "feature_fraction": 0.6782106202749397,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "lambda_l2": 8.538165863872193,
+    "n_estimators": 3000,
+    "early_stopping_rounds": 50,
+    "log_every": 50
+  },
+  "feature_groups": [
+    "current",
+    "lags",
+    "time_gaps",
+    "window_counts",
+    "time_since",
+    "sensor_rolling",
+    "multi_window_counts"
+  ],
+  "eval_prefix_len_range": [
+    90,
+    220
+  ],
+  "train_max_samples_per_seq": null,
+  "test": {
+    "log_loss": 1.4738377154162179,
+    "accuracy": 0.5544444444444444,
+    "top3_accuracy": 0.7788888888888889,
+    "n_samples": 900
+  },
+  "model_report": {
+    "best_iteration": 1494,
+    "top_gain_features": {
+      "numeric__frac_w5_RECOVERY": 0.0944,
+      "numeric__since_RECOVERY": 0.0923,
+      "numeric__frac_w5_COOLING_FAULT": 0.074,
+      "categorical__event_type_RECOVERY": 0.0452,
+      "numeric__since_TEMP_WARNING": 0.0378,
+      "numeric__frac_w20_MAINTENANCE_CHECK": 0.0311,
+      "numeric__since_COOLING_FAULT": 0.0307,
+      "numeric__frac_w20_TEMP_WARNING": 0.021,
+      "numeric__frac_w10_COOLING_FAULT": 0.0174,
+      "numeric__since_LOAD_INCREASE": 0.0167,
+      "numeric__frac_w5_VIBRATION_WARNING": 0.0164,
+      "numeric__frac_w5_TEMP_WARNING": 0.0153,
+      "numeric__frac_w5_COMPONENT_REPLACED": 0.0149,
+      "numeric__since_COOLING_ACTIVATED": 0.0145,
+      "numeric__since_VIBRATION_WARNING": 0.0138,
+      "numeric__frac_w20_COMPONENT_REPLACED": 0.0135,
+      "numeric__since_COMPONENT_REPLACED": 0.0129,
+      "numeric__since_MAINTENANCE_CHECK": 0.0127,
+      "numeric__frac_w20_LOAD_INCREASE": 0.0125,
+      "numeric__since_EMERGENCY_STOP": 0.0119,
+      "numeric__frac_w10_COMPONENT_REPLACED": 0.0107,
+      "numeric__frac_w20_RECOVERY": 0.0107,
+      "numeric__frac_w10_RECOVERY": 0.0099,
+      "numeric__dt_mean_w20": 0.0098,
+      "numeric__frac_w40_LOAD_INCREASE": 0.0092,
+      "categorical__event_lag_1_RECOVERY": 0.0092,
+      "numeric__frac_w40_TEMP_WARNING": 0.0089,
+      "numeric__frac_w20_COOLING_FAULT": 0.0088,
+      "numeric__frac_w10_TEMP_WARNING": 0.0086,
+      "categorical__event_type_TEMP_WARNING": 0.0081
+    }
+  }
+}

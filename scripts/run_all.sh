@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Reproduce every experiment reported in the write-up.
 #
-#   scripts/run_all.sh [stage ...]     stages: baselines lgbm deep deep_cv generate summary
-#                                      (default: all except deep_cv)
+#   scripts/run_all.sh [stage ...]     stages: baselines lgbm deep deep_cv generate blend final why_models why summary
+#                                      (default: all except deep_cv and blend)
 #
 # Every main.py run is appended to experiments.md (scripts/log_experiment.py)
 # and its metrics JSON is copied to results/<tag>.json, so runs of the same
@@ -10,12 +10,16 @@
 # to results/analysis/ and results/generation/. Finish with the "summary" stage
 # to rebuild results/summary.md.
 #
+# Holdout and test runs also save their predictions (outputs/predictions/) under
+# the model name; ablation runs pass --tag so they do not overwrite the
+# reference runs' files, which the opt-in "blend" stage reads.
+#
 # Rough wall-clock (Apple M-series with MPS / one CUDA GPU; LightGBM on 8 CPU cores):
-#   baselines ~5 min | lgbm ~3 h | deep ~6 h (+~4 h with DEEP_CV=1) | generate ~1.5 h
+#   baselines ~5 min | lgbm ~3 h | deep ~6 h (+~4 h with DEEP_CV=1) | generate ~1.5 h | blend ~30 min
 #
 # Environment knobs:
 #   LGBM_TRIALS=15        Optuna trials for LightGBM (0 = skip tuning, use defaults)
-#   DEEP_CV=0             1 = also run grouped 5-fold CV for the final Transformer
+#   DEEP_CV=0             1 = also run grouped 5-fold CV for the three deep models
 #   DEEP_TUNE_TRIALS=0    >0 = Optuna-tune the Transformer before the test run
 #   AUTHOR=""             name written to the experiment log
 set -euo pipefail  # written for bash 3.2+ (macOS default)
@@ -61,7 +65,7 @@ stage_lgbm() {
     local keep=()
     for g in "${ALL_GROUPS[@]}"; do [[ "$g" != "$drop" ]] && keep+=("$g"); done
     run "lgbm_minus_${drop}" "Ablation: how much does '$drop' contribute?" "lgbm all groups minus $drop" \
-      -- --mode train --model lgbm --features "$(join "${keep[@]}")"
+      -- --mode train --model lgbm --features "$(join "${keep[@]}")" --tag "lgbm_minus_${drop}"
   done
   # 2. Tuning on the grouped holdout (never on the test set).
   local tuned=()
@@ -89,22 +93,44 @@ stage_deep() {
   # 1. Holdout references (same split as every ablation row below).
   run gru_holdout "GRU over the last 64 raw rows" "gru defaults" -- --mode train --model gru
   copy_analysis holdout_gru gru_holdout
+  run lstm_holdout "LSTM's separate cell state keeps long history better than the GRU" \
+    "lstm, same sizes as gru (W=64, 2x128); only the recurrent cell differs" -- --mode train --model lstm
+  copy_analysis holdout_lstm lstm_holdout
   run tf_holdout "Causal RoPE Transformer over the last 64 raw rows" "transformer" \
     -- --mode train --model transformer ${tuned[@]+"${tuned[@]}"}
   copy_analysis holdout_transformer tf_holdout
   # 2. Ablations: switch off one input group / component at a time (compare with tf_holdout).
   run tf_minus_sensors   "Ablation: sensor readings + missing flags" "transformer use_sensors=false" \
-    -- --mode train --model transformer ${tuned[@]+"${tuned[@]}"} --params '{"use_sensors": false}'
+    -- --mode train --model transformer ${tuned[@]+"${tuned[@]}"} --params '{"use_sensors": false}' --tag tf_minus_sensors
   run tf_minus_time_gap  "Ablation: log time-gap input" "transformer use_time_gap=false" \
-    -- --mode train --model transformer ${tuned[@]+"${tuned[@]}"} --params '{"use_time_gap": false}'
+    -- --mode train --model transformer ${tuned[@]+"${tuned[@]}"} --params '{"use_time_gap": false}' --tag tf_minus_time_gap
   run tf_minus_cats      "Ablation: categorical context columns" "transformer use_categoricals=false" \
-    -- --mode train --model transformer ${tuned[@]+"${tuned[@]}"} --params '{"use_categoricals": false}'
+    -- --mode train --model transformer ${tuned[@]+"${tuned[@]}"} --params '{"use_categoricals": false}' --tag tf_minus_cats
   run tf_window16        "Ablation: shorter temporal context" "transformer window -> 16" \
-    -- --mode train --model transformer ${tuned[@]+"${tuned[@]}"} --params '{"window": 16}'
+    -- --mode train --model transformer ${tuned[@]+"${tuned[@]}"} --params '{"window": 16}' --tag tf_window16
+  # Longer context than the default 64 rows (compare with the *_holdout references).
+  run tf_window128       "Longer context: does a 128-row window beat 64?" "transformer window -> 128" \
+    -- --mode train --model transformer ${tuned[@]+"${tuned[@]}"} --params '{"window": 128}' --tag tf_window128
+  run gru_window128      "Longer context: does a 128-row window beat 64?" "gru window -> 128" \
+    -- --mode train --model gru --params '{"window": 128}' --tag gru_window128
+  run lstm_window128     "Longer context: does a 128-row window beat 64?" "lstm window -> 128" \
+    -- --mode train --model lstm --params '{"window": 128}' --tag lstm_window128
+  # Shorter context between the two measured points (16 hurts, 64 is the default).
+  run tf_window32        "How short can the window be before it hurts?" "transformer window -> 32" \
+    -- --mode train --model transformer ${tuned[@]+"${tuned[@]}"} --params '{"window": 32}' --tag tf_window32
+  run gru_window32       "How short can the window be before it hurts?" "gru window -> 32" \
+    -- --mode train --model gru --params '{"window": 32}' --tag gru_window32
+  run lstm_window32      "How short can the window be before it hurts?" "lstm window -> 32" \
+    -- --mode train --model lstm --params '{"window": 32}' --tag lstm_window32
+  # Recurrent readout: let the head read every position, not only the last state.
+  run gru_attn_readout   "A recurrent model squeezes the window through its last state; an attention readout over all positions removes that bottleneck" \
+    "gru readout last -> attn" -- --mode train --model gru --params '{"readout": "attn"}' --tag gru_attn_readout
+  run lstm_attn_readout  "A recurrent model squeezes the window through its last state; an attention readout over all positions removes that bottleneck" \
+    "lstm readout last -> attn" -- --mode train --model lstm --params '{"readout": "attn"}' --tag lstm_attn_readout
   run tf_no_rope         "Ablation: RoPE positional information" "transformer rope=false" \
-    -- --mode train --model transformer ${tuned[@]+"${tuned[@]}"} --params '{"rope": false}'
+    -- --mode train --model transformer ${tuned[@]+"${tuned[@]}"} --params '{"rope": false}' --tag tf_no_rope
   run tf_event_only      "Events only (no side columns): what do measurements add?" "transformer event_only" \
-    -- --mode train --model transformer ${tuned[@]+"${tuned[@]}"} --params '{"event_only": true}'
+    -- --mode train --model transformer ${tuned[@]+"${tuned[@]}"} --params '{"event_only": true}' --tag tf_event_only
   # 3. Optional CV (or run the deep_cv stage on its own later), then final test scores.
   if [[ "$DEEP_CV" == "1" ]]; then stage_deep_cv; fi
   run gru_test "Final GRU test score (refit on all train)" "gru, test" -- --mode evaluate --model gru
@@ -114,12 +140,97 @@ stage_deep() {
   copy_analysis test_transformer tf_test
 }
 
-stage_deep_cv() {  # grouped 5-fold CV of the final Transformer (~4 h on MPS)
+stage_deep_cv() {  # grouped 5-fold CV of the three deep models (~4 h for the Transformer on MPS, ~1.5 h each for GRU/LSTM)
   local tuned=()
   [[ -f results/tune_transformer.json ]] && tuned=(--apply_tune_results results/tune_transformer.json)
   run tf_cv "Variance of the final Transformer across folds" "transformer 5-fold" \
     -- --mode cv --model transformer ${tuned[@]+"${tuned[@]}"}
   copy_analysis transformer tf_cv_oof
+  run gru_cv "Variance of the GRU across folds" "gru 5-fold" -- --mode cv --model gru
+  copy_analysis gru gru_cv_oof
+  run lstm_cv "Variance of the LSTM across folds" "lstm 5-fold" -- --mode cv --model lstm
+  copy_analysis lstm lstm_cv_oof
+}
+
+stage_blend() {  # opt-in: weighted blend of the three final models (needs the lgbm and deep stages)
+  # Run it with the same LGBM_TRIALS as the lgbm stage. The LightGBM member must be the
+  # configuration that is scored on the test set, so when that one is tuned, refit the tuned
+  # model on the holdout split first (the lgbm stage's holdout reference uses default params).
+  # blend_test refuses to score if a member's holdout and test configurations differ.
+  if (( LGBM_TRIALS > 0 )); then
+    run lgbm_tuned_holdout "Tuned LightGBM on the holdout split (blend member)" "lgbm all groups, tuned" \
+      -- --mode train --model lgbm --features "$FEATURES" --apply_tune_results results/tune_lgbm.json
+  fi
+  run blend_holdout "The three models err differently, so a weighted average beats the best one" \
+    "blend transformer+gru+lgbm, weights fitted on holdout predictions (cross-fitted score)" \
+    -- --mode blend --models transformer,gru,lgbm
+  copy_analysis holdout_blend blend_holdout
+  run blend_test "Final blend test score (weights fixed on holdout)" "blend, test" -- --mode blend_test
+  copy_analysis test_blend blend_test
+}
+
+# ---------------------------------------------------------------------------
+# Final models: the best configuration of each family (picked on the holdout
+# split / 5-fold CV, see the README), each run once on the holdout split (its
+# predictions fit the blend weights) and once refitted on all training
+# sequences (its test predictions). The test set is scored once per member and
+# once for the blend; nothing is chosen on it.
+FINAL_TF='{"window": 64, "d_model": 96, "n_heads": 8, "n_layers": 4, "ff_mult": 2, "dropout": 0.1633396927448641, "lr": 0.0016145690053854375, "weight_decay": 0.0017495608522712022, "position": "learned"}'
+FINAL_GRU='{"window": 64, "hidden": 96, "num_layers": 3, "dropout": 0.16536130326296872, "lr": 0.0003, "weight_decay": 0.01, "readout": "attn", "position": "learned"}'
+FINAL_LSTM='{"window": 64, "hidden": 128, "num_layers": 2, "dropout": 0.29939663131776534, "lr": 0.00030575550355233986, "weight_decay": 0.0005572576942326736, "readout": "attn", "position": "learned"}'
+FINAL_LGBM_FEATURES="$FEATURES,multi_window_counts"
+FINAL_MEMBERS="tf_final,gru_final,lstm_final,lgbm_final"
+
+final_member() {  # final_member <tag> <model> <description> <main.py args...>
+  local tag="$1" model="$2" desc="$3"; shift 3
+  run "${tag}_holdout" "Final member $tag on the holdout split (blend weights are fitted on these predictions)" \
+    "$desc" -- --mode train --model "$model" --tag "$tag" "$@"
+  copy_analysis "holdout_$tag" "${tag}_holdout"
+  run "${tag}_test" "Final member $tag refitted on all training sequences, scored once on the test set" \
+    "$desc, test" -- --mode evaluate --model "$model" --tag "$tag" "$@"
+  copy_analysis "test_$tag" "${tag}_test"
+}
+
+stage_final_lgbm() {  # CPU only (~30 min)
+  final_member lgbm_final lgbm "lgbm tuned (results/tune_lgbm.json), 6 groups + multi_window_counts" \
+    --features "$FINAL_LGBM_FEATURES" --apply_tune_results results/tune_lgbm.json
+}
+
+stage_final_deep() {  # one GPU, run one after the other (~5 h on an M4 Max with MPS)
+  final_member tf_final transformer "transformer learned positions + tf_tpe_med settings" --params "$FINAL_TF"
+  final_member gru_final gru "gru learned positions + gru_gp settings" --params "$FINAL_GRU"
+  final_member lstm_final lstm "lstm learned positions + lstm_tpe settings" --params "$FINAL_LSTM"
+}
+
+stage_final_blend() {  # needs stage_final_lgbm and stage_final_deep
+  run final_blend_holdout "The four final members err differently, so a weighted average beats the best one" \
+    "blend $FINAL_MEMBERS, weights fitted on holdout predictions (cross-fitted score)" \
+    -- --mode blend --models "$FINAL_MEMBERS"
+  copy_analysis holdout_blend final_blend_holdout
+  run final_blend_test "Final blend test score (weights fixed on holdout)" "blend $FINAL_MEMBERS, test" -- --mode blend_test
+  copy_analysis test_blend final_blend_test
+}
+
+stage_final() { stage_final_lgbm; stage_final_deep; stage_final_blend; }
+
+# ---------------------------------------------------------------------------
+# Why the models behave as they do (scripts/why_analysis.py, analysis/why.py).
+# Three reference models are refitted on the holdout split so their weights are
+# kept (outputs/models/holdout_<tag>.joblib); the probes then read the saved
+# models of these and of the final members. Nothing here reads the test set.
+stage_why_models() {  # ~1.5 h on MPS
+  run gru_plain_holdout "Reference for the probes: GRU without position vectors" "gru defaults (W=64)" \
+    -- --mode train --model gru --tag gru_plain
+  run gru_learned_holdout "Reference for the probes: the same GRU plus rows-back position vectors" \
+    "gru defaults + position learned" -- --mode train --model gru --params '{"position": "learned"}' --tag gru_learned
+  run tf_rope_holdout "Reference for the probes: default Transformer with RoPE" "transformer defaults (RoPE)" \
+    -- --mode train --model transformer --tag tf_rope
+}
+
+stage_why() {  # needs stage_why_models and the holdout runs of stage_final (~40 min, CPU)
+  python scripts/why_analysis.py --deep gru_plain,gru_learned,tf_rope,tf_final,gru_final,lstm_final
+  python scripts/why_analysis.py --lgbm lgbm_final
+  python scripts/why_analysis.py --markov --recency --plot
 }
 
 gen_run() {  # gen_run <tag> <model> <params-json> <generation-json> <hypothesis>
@@ -140,7 +251,7 @@ stage_summary() { python scripts/summarize_results.py; }
 if [[ $# -eq 0 ]]; then set -- baselines lgbm deep generate summary; fi
 for stage in "$@"; do
   case "$stage" in
-    baselines|lgbm|deep|deep_cv|generate|summary) "stage_$stage" ;;
-    *) echo "unknown stage '$stage' (baselines lgbm deep deep_cv generate summary)" >&2; exit 2 ;;
+    baselines|lgbm|deep|deep_cv|generate|blend|final|final_lgbm|final_deep|final_blend|why_models|why|summary) "stage_$stage" ;;
+    *) echo "unknown stage '$stage' (baselines lgbm deep deep_cv generate blend final final_lgbm final_deep final_blend why_models why summary)" >&2; exit 2 ;;
   esac
 done

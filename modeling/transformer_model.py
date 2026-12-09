@@ -8,6 +8,19 @@ embeddings (RoPE, `rope: true`) applied to queries and keys, so attention
 scores depend on relative distance — the same idea used in modern LLMs.
 With `rope: false` the model only sees order through the causal mask and
 the time-gap input (a useful ablation).
+
+`position` selects another scheme for comparison (default: what `rope` says):
+  rope        rotate queries/keys by the row index (relative, no weights)
+  none        no position information (same as `rope: false`)
+  sinusoidal  add fixed sin/cos vectors to the input, as in the original Transformer
+  learned     add a trained vector per position to the input (`window` vectors)
+  alibi       subtract slope * (rows back) from the attention scores, one slope per head
+  time_rope   RoPE rotated by elapsed time instead of the row index
+  rope_time   RoPE with every second frequency pair on the row index, the rest on time
+  rope_learned  RoPE plus the trained vectors of `learned`
+Positions added to the input count rows back from the cutoff row, so they do
+not depend on how much padding a window has. The two time schemes read the
+time gaps and therefore cannot be combined with `event_only` or `use_time_gap: false`.
 """
 
 import torch
@@ -15,7 +28,30 @@ import torch.nn.functional as F
 from torch import nn
 
 from modeling.torch_base import TorchSequenceModel
-from modeling.torch_layers import step_encoder_from_params, apply_rope, rope_tables
+from modeling.torch_layers import (
+    POSITIONS,
+    TIME_POSITIONS,
+    alibi_bias,
+    apply_rope,
+    elapsed_time,
+    rope_tables,
+    rope_tables_at,
+    sinusoidal_positions,
+    step_encoder_from_params,
+)
+
+
+def resolve_position(p: dict) -> str:
+    """The position scheme a params dict asks for; `rope: true/false` stays valid on its own."""
+    position = p.get("position") or ("rope" if bool(p["rope"]) else "none")
+    if position not in POSITIONS:
+        raise ValueError(f"Unknown position '{position}'; choose one of {POSITIONS}")
+    reads_time = bool(p.get("use_time_gap", True)) and not bool(p.get("event_only", False))
+    if position in TIME_POSITIONS and not reads_time:
+        raise ValueError(
+            f"position '{position}' reads the time gaps: it cannot be combined with event_only or use_time_gap=false"
+        )
+    return position
 
 
 class CausalSelfAttention(nn.Module):
@@ -56,13 +92,16 @@ class TransformerNet(nn.Module):
         super().__init__()
         d_model, n_heads, dropout = int(p["d_model"]), int(p["n_heads"]), float(p["dropout"])
         self.head_dim, self.rope_base = d_model // n_heads, float(p["rope_base"])
-        self.use_rope = bool(p["rope"])
+        self.n_heads, self.position = n_heads, resolve_position(p)
         self.encoder = step_encoder_from_params(meta, d_model, dropout, p)
         self.blocks = nn.ModuleList(
             Block(d_model, n_heads, int(p["ff_mult"]), dropout) for _ in range(int(p["n_layers"]))
         )
         self.norm = nn.LayerNorm(d_model)
         self.head = nn.Linear(d_model, n_classes)
+        # Created last, and only when asked for, so the default network is built exactly as before.
+        learned = self.position in ("learned", "rope_learned")
+        self.pos_emb = nn.Embedding(int(p.get("window", 64)), d_model) if learned else None
 
     @staticmethod
     def attention_mask(mask: torch.Tensor) -> torch.Tensor:
@@ -76,11 +115,33 @@ class TransformerNet(nn.Module):
         eye = torch.eye(W, dtype=torch.bool, device=mask.device)
         return ((causal[None] & mask[:, None, :]) | eye[None])[:, None]
 
+    def _added_positions(self, length: int, device) -> torch.Tensor:
+        """(W, d_model) vectors for `learned` / `sinusoidal`, indexed by rows back from the cutoff."""
+        back = torch.arange(length - 1, -1, -1, device=device)
+        if self.position == "sinusoidal":
+            return sinusoidal_positions(back, self.norm.normalized_shape[0], self.rope_base)
+        # A window longer than the table only adds padded slots, which no real row attends to.
+        return self.pos_emb(back.clamp(max=self.pos_emb.num_embeddings - 1))
+
+    def _rotations(self, batch, length: int, device):
+        if self.position in ("rope", "rope_learned"):
+            return rope_tables(length, self.head_dim, self.rope_base, device)
+        if self.position in TIME_POSITIONS:
+            time = elapsed_time(batch["log_dt"], batch["mask"])
+            return rope_tables_at(time, self.head_dim, self.rope_base, index_pairs=self.position == "rope_time")
+        return None
+
     def encode(self, batch) -> torch.Tensor:
         """Hidden state of every position, (B, W, d_model)."""
         x = self.encoder(batch)
+        length = x.shape[1]
+        if self.position in ("learned", "sinusoidal", "rope_learned"):
+            x = x + self._added_positions(length, x.device)
         attn_mask = self.attention_mask(batch["mask"])
-        rope = rope_tables(x.shape[1], self.head_dim, self.rope_base, x.device) if self.use_rope else None
+        if self.position == "alibi":  # a float mask is added to the scores: -inf where a row may not look
+            bias = alibi_bias(length, self.n_heads, x.device)
+            attn_mask = torch.where(attn_mask, bias[None], torch.full_like(bias[None], float("-inf")))
+        rope = self._rotations(batch, length, x.device)
         for block in self.blocks:
             x = block(x, attn_mask, rope)
         return self.norm(x)

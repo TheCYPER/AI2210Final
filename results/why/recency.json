@@ -1,0 +1,406 @@
+{
+ "prefix_range": [
+  90,
+  220
+ ],
+ "by_event": {
+  "COMPONENT_REPLACED": {
+   "median": 17.0,
+   "p75": 34.0,
+   "p90": 54.0,
+   "within_16": 0.474806224275613,
+   "within_32": 0.725678571009778,
+   "within_48": 0.8645404244555267,
+   "within_64": 0.9325709059172163,
+   "never": 0.0075516832983501215
+  },
+  "CONTROL_ALERT": {
+   "median": 89.0,
+   "p75": null,
+   "p90": null,
+   "within_16": 0.1156221679093664,
+   "within_32": 0.21865205468437213,
+   "within_48": 0.31104123775238585,
+   "within_64": 0.39056843671109787,
+   "never": 0.28643628560372425
+  },
+  "COOLING_ACTIVATED": {
+   "median": 21.0,
+   "p75": 42.0,
+   "p90": 69.0,
+   "within_16": 0.41526552341641637,
+   "within_32": 0.6461480217035512,
+   "within_48": 0.7939083981485979,
+   "within_64": 0.8796957214387062,
+   "never": 0.0035580690607133225
+  },
+  "COOLING_FAULT": {
+   "median": 35.0,
+   "p75": 86.0,
+   "p90": null,
+   "within_16": 0.3396314282698973,
+   "within_32": 0.4751312079845482,
+   "within_48": 0.576452417527008,
+   "within_64": 0.6601373977515818,
+   "never": 0.12098774945431215
+  },
+  "EMERGENCY_STOP": {
+   "median": 20.0,
+   "p75": 41.0,
+   "p90": 71.0,
+   "within_16": 0.424204250585892,
+   "within_32": 0.6588793422597758,
+   "within_48": 0.7940256603116158,
+   "within_64": 0.8739532257983459,
+   "never": 0.022006757650937344
+  },
+  "LOAD_DECREASE": {
+   "median": 38.0,
+   "p75": 79.0,
+   "p90": 139.0,
+   "within_16": 0.25606873572961353,
+   "within_32": 0.43981687000484126,
+   "within_48": 0.5805649691014201,
+   "within_64": 0.6812914919600036,
+   "never": 0.07456533428929915
+  },
+  "LOAD_INCREASE": {
+   "median": 23.0,
+   "p75": 43.0,
+   "p90": 67.0,
+   "within_16": 0.38026109258182805,
+   "within_32": 0.623876586598945,
+   "within_48": 0.7952669640658477,
+   "within_64": 0.8881050937008441,
+   "never": 0.00780295936195982
+  },
+  "MAINTENANCE_CHECK": {
+   "median": 4.0,
+   "p75": 10.0,
+   "p90": 17.0,
+   "within_16": 0.8804646261933519,
+   "within_32": 0.9966731049178076,
+   "within_48": 0.999869336446923,
+   "within_64": 0.9999648213510947,
+   "never": 0.0
+  },
+  "PRESSURE_WARNING": {
+   "median": 56.0,
+   "p75": 114.0,
+   "p90": null,
+   "within_16": 0.17836412581895056,
+   "within_32": 0.32271384849393503,
+   "within_48": 0.443524029529963,
+   "within_64": 0.5393958988396071,
+   "never": 0.15984172958340104
+  },
+  "RECOVERY": {
+   "median": 5.0,
+   "p75": 24.0,
+   "p90": 51.0,
+   "within_16": 0.657465495608532,
+   "within_32": 0.8119299174306855,
+   "within_48": 0.8882424579489507,
+   "within_64": 0.9265118024367077,
+   "never": 0.03398425001633294
+  },
+  "ROUTINE_CHECK": {
+   "median": 83.0,
+   "p75": 159.0,
+   "p90": null,
+   "within_16": 0.13260842980938198,
+   "within_32": 0.24234403713525185,
+   "within_48": 0.3397888946030927,
+   "within_64": 0.42111355500349273,
+   "never": 0.21165987942099293
+  },
+  "SENSOR_RESET": {
+   "median": 81.0,
+   "p75": null,
+   "p90": null,
+   "within_16": 0.1366522992597407,
+   "within_32": 0.24616845882339145,
+   "within_48": 0.3429465971357879,
+   "within_64": 0.42399150351870246,
+   "never": 0.25880931999671664
+  },
+  "TEMP_WARNING": {
+   "median": 10.0,
+   "p75": 25.0,
+   "p90": 44.0,
+   "within_16": 0.6073945519999062,
+   "within_32": 0.8163238981963404,
+   "within_48": 0.9130166026471096,
+   "within_64": 0.9573199230090141,
+   "never": 0.0006633688079296025
+  },
+  "VIBRATION_WARNING": {
+   "median": 10.0,
+   "p75": 22.0,
+   "p90": 34.0,
+   "within_16": 0.6356731601985416,
+   "within_32": 0.8783338051739417,
+   "within_48": 0.9622131055543737,
+   "within_64": 0.986648865153538,
+   "never": 0.0005377307761247536
+  }
+ },
+ "lagged_mi": [
+  {
+   "lag": 1,
+   "mutual_information": 0.39308962151125204
+  },
+  {
+   "lag": 2,
+   "mutual_information": 0.331605039003821
+  },
+  {
+   "lag": 3,
+   "mutual_information": 0.2854010224556487
+  },
+  {
+   "lag": 4,
+   "mutual_information": 0.24550371057940915
+  },
+  {
+   "lag": 5,
+   "mutual_information": 0.20967729220628623
+  },
+  {
+   "lag": 6,
+   "mutual_information": 0.17871845292246244
+  },
+  {
+   "lag": 7,
+   "mutual_information": 0.15529396167463033
+  },
+  {
+   "lag": 8,
+   "mutual_information": 0.1331042747115625
+  },
+  {
+   "lag": 9,
+   "mutual_information": 0.11691808427164985
+  },
+  {
+   "lag": 10,
+   "mutual_information": 0.10370046381253797
+  },
+  {
+   "lag": 11,
+   "mutual_information": 0.09194135556025197
+  },
+  {
+   "lag": 12,
+   "mutual_information": 0.0822227530158174
+  },
+  {
+   "lag": 13,
+   "mutual_information": 0.07423099708258563
+  },
+  {
+   "lag": 14,
+   "mutual_information": 0.06949606278378193
+  },
+  {
+   "lag": 15,
+   "mutual_information": 0.06497136531584359
+  },
+  {
+   "lag": 16,
+   "mutual_information": 0.06195580100979935
+  },
+  {
+   "lag": 17,
+   "mutual_information": 0.059973296229544684
+  },
+  {
+   "lag": 18,
+   "mutual_information": 0.05778027575036948
+  },
+  {
+   "lag": 19,
+   "mutual_information": 0.05624595553779883
+  },
+  {
+   "lag": 20,
+   "mutual_information": 0.05468581436874684
+  },
+  {
+   "lag": 21,
+   "mutual_information": 0.04719100801757815
+  },
+  {
+   "lag": 22,
+   "mutual_information": 0.044491017814676445
+  },
+  {
+   "lag": 23,
+   "mutual_information": 0.04024731906614401
+  },
+  {
+   "lag": 24,
+   "mutual_information": 0.03703543396542811
+  },
+  {
+   "lag": 25,
+   "mutual_information": 0.032717382599243366
+  },
+  {
+   "lag": 26,
+   "mutual_information": 0.02947763316343806
+  },
+  {
+   "lag": 27,
+   "mutual_information": 0.02560036435851004
+  },
+  {
+   "lag": 28,
+   "mutual_information": 0.022823849082835027
+  },
+  {
+   "lag": 29,
+   "mutual_information": 0.01930318223918509
+  },
+  {
+   "lag": 30,
+   "mutual_information": 0.01606466146835618
+  },
+  {
+   "lag": 31,
+   "mutual_information": 0.012986818972909908
+  },
+  {
+   "lag": 32,
+   "mutual_information": 0.010888509416384107
+  },
+  {
+   "lag": 33,
+   "mutual_information": 0.009088471736713906
+  },
+  {
+   "lag": 34,
+   "mutual_information": 0.007939192922332845
+  },
+  {
+   "lag": 35,
+   "mutual_information": 0.006992209541701797
+  },
+  {
+   "lag": 36,
+   "mutual_information": 0.006234767607241015
+  },
+  {
+   "lag": 37,
+   "mutual_information": 0.0060738582875595444
+  },
+  {
+   "lag": 38,
+   "mutual_information": 0.005766977297457005
+  },
+  {
+   "lag": 39,
+   "mutual_information": 0.00586130586894299
+  },
+  {
+   "lag": 40,
+   "mutual_information": 0.005742340913492825
+  },
+  {
+   "lag": 41,
+   "mutual_information": 0.005883634846397366
+  },
+  {
+   "lag": 42,
+   "mutual_information": 0.006077936137742725
+  },
+  {
+   "lag": 43,
+   "mutual_information": 0.0061614739322001484
+  },
+  {
+   "lag": 44,
+   "mutual_information": 0.0065263239375804635
+  },
+  {
+   "lag": 45,
+   "mutual_information": 0.0065635512815563155
+  },
+  {
+   "lag": 46,
+   "mutual_information": 0.006821448998141239
+  },
+  {
+   "lag": 47,
+   "mutual_information": 0.006986372676671037
+  },
+  {
+   "lag": 48,
+   "mutual_information": 0.007026109329288519
+  },
+  {
+   "lag": 49,
+   "mutual_information": 0.007233587280378154
+  },
+  {
+   "lag": 50,
+   "mutual_information": 0.007206117655567303
+  },
+  {
+   "lag": 51,
+   "mutual_information": 0.007206948266914887
+  },
+  {
+   "lag": 52,
+   "mutual_information": 0.0072443379652477775
+  },
+  {
+   "lag": 53,
+   "mutual_information": 0.0071378010604081586
+  },
+  {
+   "lag": 54,
+   "mutual_information": 0.007146093711282703
+  },
+  {
+   "lag": 55,
+   "mutual_information": 0.006772424998313436
+  },
+  {
+   "lag": 56,
+   "mutual_information": 0.006815477790673218
+  },
+  {
+   "lag": 57,
+   "mutual_information": 0.006556299876682337
+  },
+  {
+   "lag": 58,
+   "mutual_information": 0.006405043000589358
+  },
+  {
+   "lag": 59,
+   "mutual_information": 0.006321106061893997
+  },
+  {
+   "lag": 60,
+   "mutual_information": 0.006266984679159801
+  },
+  {
+   "lag": 61,
+   "mutual_information": 0.0060875671972908125
+  },
+  {
+   "lag": 62,
+   "mutual_information": 0.006010200541721226
+  },
+  {
+   "lag": 63,
+   "mutual_information": 0.005737194520713085
+  },
+  {
+   "lag": 64,
+   "mutual_information": 0.00579703295180913
+  }
+ ]
+}

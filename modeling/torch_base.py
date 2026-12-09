@@ -5,7 +5,11 @@ A concrete deep model only implements `build_network(meta)`, returning an
 nn.Module whose forward takes the batch dict from `SequenceInput.batch`
 (as tensors) and returns logits of shape (batch, n_classes). This base class
 owns batching, AdamW, gradient clipping, early stopping on validation log
-loss, device placement and seeding.
+loss, device placement and seeding. `lr_schedule` (TrainingConfig, or per
+model in its params) can lower the learning rate during training: `cosine`
+follows half a cosine over `max_epochs`, `plateau` halves it when the
+stopping-set loss has not improved for two epochs. The default `constant`
+keeps one rate for the whole run.
 
 Batch tensors seen by `forward` (B = batch, W = params["window"]):
   events (B, W) int64      vocab id + 1, 0 = padding (use padding_idx=0)
@@ -13,6 +17,7 @@ Batch tensors seen by `forward` (B = batch, W = params["window"]):
   nums (B, W, n_num) float32, standardised, NaN -> 0
   num_missing (B, W, n_num) bool  -> cast with .float() before concatenating
   log_dt (B, W) float32    log1p gap to the previous event
+  pos (B, W) int64         1-based position of the row in its sequence, 0 = padding
   mask (B, W) bool         True = real event; nn.MultiheadAttention's
                            key_padding_mask expects the inverse (~mask)
 The last position (index -1) is always the cutoff row.
@@ -36,6 +41,22 @@ from utils.metrics import log_loss
 logger = logging.getLogger("modeling.torch_base")
 
 
+LR_SCHEDULES = ("constant", "cosine", "plateau")
+
+
+def build_lr_scheduler(optimizer, name: str, max_epochs: int):
+    """Scheduler stepped once per epoch (`plateau` with the stopping-set loss), or None for `constant`."""
+    import torch
+
+    if name == "constant":
+        return None
+    if name == "cosine":
+        return torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max_epochs)
+    if name == "plateau":
+        return torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.5, patience=1)
+    raise ValueError(f"Unknown lr_schedule '{name}'; choose one of {LR_SCHEDULES}")
+
+
 def resolve_device(name: str):
     import torch
 
@@ -52,7 +73,7 @@ class TorchSequenceModel(BaseModel):
     input_kind = "sequence"
     uses_validation = True
 
-    TENSOR_KEYS = ("events", "cats", "nums", "num_missing", "log_dt", "mask")
+    TENSOR_KEYS = ("events", "cats", "nums", "num_missing", "log_dt", "pos", "mask")
 
     @abstractmethod
     def build_network(self, meta):
@@ -114,22 +135,36 @@ class TorchSequenceModel(BaseModel):
         optimizer = torch.optim.AdamW(
             net.parameters(), lr=float(self._hp("lr")), weight_decay=float(self._hp("weight_decay"))
         )
+        schedule = str(self._hp("lr_schedule"))
+        scheduler = build_lr_scheduler(optimizer, schedule, int(self._hp("max_epochs")))
+        if schedule == "plateau" and val is None:
+            raise ValueError("lr_schedule 'plateau' follows the stopping-set loss, so it needs an early-stopping set")
         self.net_, self.device_ = net, device
         rng = np.random.default_rng(seed)
         if val is None:
             logger.warning("No early-stopping set: training all %d epochs", int(self._hp("max_epochs")))
         best, best_state, bad_epochs, history = np.inf, None, 0, []
         for epoch in range(int(self._hp("max_epochs"))):
+            # The rate this epoch trains with is logged only under a schedule: default runs keep their file shape.
+            rate = {} if scheduler is None else {"lr": float(optimizer.param_groups[0]["lr"])}
             train_loss = self._train_epoch(net, optimizer, train, rng, device)
             if not np.isfinite(train_loss):
                 raise RuntimeError(f"Training diverged at epoch {epoch + 1} (loss={train_loss}); lower lr")
             if val is None:  # None (not NaN) keeps the saved run JSON strict
-                history.append({"epoch": epoch + 1, "train_loss": train_loss, "val_log_loss": None})
+                history.append({"epoch": epoch + 1, "train_loss": train_loss, "val_log_loss": None, **rate})
                 logger.info("epoch %d train_loss=%.4f", epoch + 1, train_loss)
+                if scheduler is not None:
+                    scheduler.step()
                 continue
             val_loss = log_loss(val.y, self._predict(val))
-            history.append({"epoch": epoch + 1, "train_loss": train_loss, "val_log_loss": val_loss})
+            history.append({"epoch": epoch + 1, "train_loss": train_loss, "val_log_loss": val_loss, **rate})
             logger.info("epoch %d train_loss=%.4f val_log_loss=%.4f", epoch + 1, train_loss, val_loss)
+            if schedule == "plateau":
+                scheduler.step(val_loss)
+            elif scheduler is not None:
+                scheduler.step()
+            if self.epoch_callback is not None:
+                self.epoch_callback(epoch + 1, val_loss)
             if val_loss < best - 1e-4:
                 best, best_state, bad_epochs = val_loss, copy.deepcopy(net.state_dict()), 0
             else:
@@ -171,6 +206,7 @@ class TorchSequenceModel(BaseModel):
             "nums": np.zeros((n, W, meta.n_numeric), dtype=np.float32),
             "num_missing": np.zeros((n, W, meta.n_numeric), dtype=bool),
             "log_dt": np.zeros((n, W), dtype=np.float32),
+            "pos": np.zeros((n, W), dtype=np.int64),
         }
 
     def next_event_proba(self, history: np.ndarray) -> np.ndarray:
@@ -209,6 +245,7 @@ class TorchSequenceModel(BaseModel):
     def __getstate__(self) -> Dict[str, Any]:
         """Pickle (joblib.dump) a CPU copy so artefacts load on any machine."""
         state = self.__dict__.copy()
+        state["epoch_callback"] = None  # a live callback (e.g. an Optuna trial) is not part of the model
         if state.get("net_") is not None:
             import torch
 
