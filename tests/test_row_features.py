@@ -71,3 +71,14 @@ def test_multi_window_counts_need_distinct_positive_windows(events, windows):
     ctx = FeatureContext(COLS, FeatureConfig(groups=("multi_window_counts",), count_windows=windows), vocab)
     with pytest.raises(ValueError, match="count_windows"):
         build_row_features(annotate_positions(events, COLS), ctx)
+
+
+def test_dropped_sensor_gets_no_rolling_features(events):
+    vocab = EventVocab.from_events(events["event_type"])
+    sensors = [c for c in COLS.numeric if c != "severity" and c in events.columns]
+    dropped = sensors[0]
+    ctx = FeatureContext(ColumnConfig(drop=(dropped,)), FeatureConfig(groups=("current", "sensor_rolling"), window=5), vocab)
+    _, spec = build_row_features(annotate_positions(events, COLS), ctx)
+    assert dropped not in spec.numeric
+    assert not any(name.startswith(f"{dropped}_") for name in spec.numeric)
+    assert f"{sensors[1]}_roll_mean" in spec.numeric

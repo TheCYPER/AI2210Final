@@ -77,6 +77,19 @@ def test_run_fingerprint_records_feature_parameters_only_when_they_differ_from_t
     assert run_fingerprint(changed) != run_fingerprint(default)
 
 
+def test_cli_drops_side_columns_and_records_them_only_when_set():
+    from training.predictions import run_fingerprint
+
+    args = ["--mode", "train", "--model", "lgbm"]
+    cfg = main.build_config(main.parse_args([*args, "--drop_columns", "telemetry_ch_1, ambient_index,telemetry_ch_1"]))
+    assert cfg.columns.drop == ("telemetry_ch_1", "ambient_index")
+    assert run_fingerprint(cfg)["dropped_columns"] == ["telemetry_ch_1", "ambient_index"]
+    assert "dropped_columns" not in run_fingerprint(main.build_config(main.parse_args(args)))
+    for bad in ("no_such_column", "event_type"):
+        with pytest.raises(SystemExit, match="drop_columns"):
+            main.build_config(main.parse_args([*args, "--drop_columns", bad]))
+
+
 def test_run_files_record_changed_feature_parameters(config_on_disk):
     from dataclasses import replace
 

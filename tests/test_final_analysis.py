@@ -65,3 +65,24 @@ def test_bootstrap_interval_covers_the_mean():
     lo, hi = fa.bootstrap_ci(values)
     assert lo < values.mean() < hi
     assert hi - lo == pytest.approx(2 * 1.96 * 0.5 / 30, rel=0.2)
+
+
+def test_subset_average_scores_cover_every_subset_and_find_the_best():
+    y, true_p, sharp = _overconfident(600)
+    uniform = np.full_like(true_p, 1.0 / true_p.shape[1])
+    probas = {"good": true_p, "sharp": sharp, "flat": uniform}
+    rows = fa.subset_average_scores(y, probas)
+    assert [r["k"] for r in rows] == [1, 2, 3] and [r["n_subsets"] for r in rows] == [3, 3, 1]
+    assert rows[0]["best_members"] == ["good"] and rows[0]["best"] == pytest.approx(fa.nll(y, true_p).mean())
+    assert rows[-1]["spread"] == 0.0
+    assert all(r["best"] <= r["mean"] for r in rows)
+
+
+def test_nested_blend_scores_use_the_first_k_members():
+    y, true_p, sharp = _overconfident(600)
+    uniform = np.full_like(true_p, 1.0 / true_p.shape[1])
+    groups = np.arange(len(y)) // 6
+    rows = fa.nested_blend_scores(y, {"good": true_p, "flat": uniform, "sharp": sharp}, groups, [1, 3], n_folds=3, seed=0)
+    assert rows[0]["members"] == ["good"] and rows[1]["members"] == ["good", "flat", "sharp"]
+    assert rows[0]["crossfit_weighted"] == pytest.approx(rows[0]["equal_average"])
+    assert rows[1]["crossfit_weighted"] < rows[1]["equal_average"]  # weights learn to ignore the flat member

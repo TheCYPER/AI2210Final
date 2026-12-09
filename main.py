@@ -47,6 +47,11 @@ def parse_args(argv=None) -> argparse.Namespace:
         default=None,
         help='JSON dict of FeatureConfig overrides, e.g. \'{"window": 16, "count_windows": [5, 10, 40]}\'',
     )
+    parser.add_argument(
+        "--drop_columns",
+        default=None,
+        help="Comma-separated raw columns removed from every representation (ColumnConfig.drop), e.g. telemetry_ch_1,ambient_index",
+    )
     parser.add_argument("--apply_tune_results", default=None, help="Path to a tune_<model>.json; merges best_params")
     parser.add_argument("--generation", default=None, help='JSON dict of GenerationConfig overrides, e.g. \'{"temperature": 0.8}\'')
     parser.add_argument("--trials", type=int, default=None, help="Optuna trials for --mode tune")
@@ -79,6 +84,16 @@ def _feature_overrides(text: str) -> dict:
     return {k: tuple(v) if isinstance(v, list) else v for k, v in overrides.items()}
 
 
+def _drop_columns(text: str, columns) -> tuple:
+    """--drop_columns as a tuple of known side columns (the event column itself cannot be dropped)."""
+    names = tuple(dict.fromkeys(c.strip() for c in text.split(",") if c.strip()))
+    known = set(columns.numeric) | set(columns.categorical)
+    unknown = [c for c in names if c not in known or c == columns.event]
+    if unknown:
+        raise SystemExit(f"--drop_columns accepts side columns {sorted(known - {columns.event})}, got {unknown}")
+    return names
+
+
 def build_config(args: argparse.Namespace) -> Config:
     """Derive the run config from defaults + CLI overrides (no mutation)."""
     config = Config()
@@ -104,6 +119,8 @@ def build_config(args: argparse.Namespace) -> Config:
         config = config.with_feature_groups(tuple(g.strip() for g in args.features.split(",") if g.strip()))
     if args.feature_params:
         config = replace(config, features=replace(config.features, **_feature_overrides(args.feature_params)))
+    if args.drop_columns:
+        config = replace(config, columns=replace(config.columns, drop=_drop_columns(args.drop_columns, config.columns)))
     if args.trials is not None:
         config = replace(config, tuning=replace(config.tuning, n_trials=args.trials))
     if args.sampler is not None:

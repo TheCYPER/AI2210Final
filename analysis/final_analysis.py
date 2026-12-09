@@ -13,12 +13,16 @@ process and trains nothing but a one-parameter temperature:
                      blend's paired difference to every member (resampling prefixes).
   diversity          correlation of the members' per-sample NLL, and how often the
                      blend beats the best member.
+  ensemble_size      holdout loss of equal-weight averages of every subset of k
+                     members (best, mean and spread over subsets), and of
+                     cross-fitted weighted blends of nested member lists.
 
 The holdout numbers are the ones to read: 900 test prefixes give a standard
 error of about 0.04 on one log loss.
 """
 
 import logging
+from itertools import combinations
 from typing import Dict, List, Sequence, Tuple
 
 import numpy as np
@@ -167,6 +171,44 @@ def crossfit_blend_holdout(y, probas: Sequence[np.ndarray], groups, n_folds: int
     return blended
 
 
+def subset_average_scores(y: np.ndarray, probas: Dict[str, np.ndarray]) -> List[Dict[str, object]]:
+    """For every k: mean log loss of the equal-weight average of each k-member subset.
+
+    Reports the best subset, the mean over subsets and their spread (max - min):
+    how much the choice of members matters at each ensemble size.
+    """
+    names = list(probas)
+    out = []
+    for k in range(1, len(names) + 1):
+        scores = {c: float(nll(y, np.mean([probas[n] for n in c], axis=0)).mean()) for c in combinations(names, k)}
+        values = np.array(list(scores.values()))
+        best = min(scores, key=scores.get)
+        out.append({
+            "k": k,
+            "n_subsets": len(scores),
+            "best": scores[best],
+            "best_members": list(best),
+            "mean": float(values.mean()),
+            "spread": float(values.max() - values.min()),
+        })
+    return out
+
+
+def nested_blend_scores(y, probas: Dict[str, np.ndarray], groups, sizes: Sequence[int], n_folds: int, seed: int) -> List[Dict[str, object]]:
+    """Cross-fitted weighted blend and equal-weight average of the first k members, for each k in `sizes`."""
+    names = list(probas)
+    out = []
+    for k in sizes:
+        members = [probas[n] for n in names[:k]]
+        out.append({
+            "k": k,
+            "members": names[:k],
+            "crossfit_weighted": float(nll(y, crossfit_blend_holdout(y, members, groups, n_folds, seed)).mean()),
+            "equal_average": float(nll(y, np.mean(members, axis=0)).mean()),
+        })
+    return out
+
+
 __all__ = [
     "apply_temperature",
     "blend",
@@ -175,8 +217,10 @@ __all__ = [
     "cutoff_context",
     "diversity",
     "fit_temperature",
+    "nested_blend_scores",
     "nll",
     "slice_table",
+    "subset_average_scores",
     "temperature_study",
     "test_scores",
 ]
