@@ -1,0 +1,320 @@
+{
+  "members": [
+    "tf_pos_tuned",
+    "tf_pos_tuned_s1",
+    "tf_pt_s2",
+    "tf_pt_s3",
+    "gru_pos_best",
+    "gru_pos_best_s1",
+    "gru_pb_s2",
+    "gru_pb_s3",
+    "lstm_pos_tuned",
+    "lstm_pos_tuned_s1",
+    "lstm_pt_s2",
+    "lstm_pt_s3"
+  ],
+  "weights": {
+    "tf_pos_tuned": 0.21104474246107546,
+    "tf_pos_tuned_s1": 0.09064028428500032,
+    "tf_pt_s2": 0.1267328208095179,
+    "tf_pt_s3": 0.1280112958886091,
+    "gru_pos_best": 0.07878406504213925,
+    "gru_pos_best_s1": 0.049187388093657004,
+    "gru_pb_s2": 0.01220216765842604,
+    "gru_pb_s3": 0.0035718479164376883,
+    "lstm_pos_tuned": 0.10488459137625726,
+    "lstm_pos_tuned_s1": 0.11043041283537608,
+    "lstm_pt_s2": 0.04043042458911517,
+    "lstm_pt_s3": 0.044079959044388835
+  },
+  "classes": [
+    "COMPONENT_REPLACED",
+    "CONTROL_ALERT",
+    "COOLING_ACTIVATED",
+    "COOLING_FAULT",
+    "EMERGENCY_STOP",
+    "LOAD_DECREASE",
+    "LOAD_INCREASE",
+    "MAINTENANCE_CHECK",
+    "PRESSURE_WARNING",
+    "RECOVERY",
+    "ROUTINE_CHECK",
+    "SENSOR_RESET",
+    "TEMP_WARNING",
+    "VIBRATION_WARNING"
+  ],
+  "member_configs": {
+    "tf_pos_tuned": {
+      "feature_groups": [
+        "current"
+      ],
+      "model": "transformer",
+      "params": {
+        "cat_dim": 8,
+        "d_model": 96,
+        "dropout": 0.1633396927448641,
+        "event_dim": 32,
+        "event_only": false,
+        "ff_mult": 2,
+        "lr": 0.0016145690053854375,
+        "n_heads": 8,
+        "n_layers": 4,
+        "position": "learned",
+        "rope": true,
+        "rope_base": 10000.0,
+        "weight_decay": 0.0017495608522712022,
+        "window": 64
+      },
+      "train_max_samples_per_seq": null
+    },
+    "tf_pos_tuned_s1": {
+      "feature_groups": [
+        "current"
+      ],
+      "model": "transformer",
+      "params": {
+        "cat_dim": 8,
+        "d_model": 96,
+        "dropout": 0.1633396927448641,
+        "event_dim": 32,
+        "event_only": false,
+        "ff_mult": 2,
+        "lr": 0.0016145690053854375,
+        "n_heads": 8,
+        "n_layers": 4,
+        "position": "learned",
+        "rope": true,
+        "rope_base": 10000.0,
+        "seed": 1,
+        "weight_decay": 0.0017495608522712022,
+        "window": 64
+      },
+      "train_max_samples_per_seq": null
+    },
+    "tf_pt_s2": {
+      "feature_groups": [
+        "current"
+      ],
+      "model": "transformer",
+      "params": {
+        "cat_dim": 8,
+        "d_model": 96,
+        "dropout": 0.1633396927448641,
+        "event_dim": 32,
+        "event_only": false,
+        "ff_mult": 2,
+        "lr": 0.0016145690053854375,
+        "n_heads": 8,
+        "n_layers": 4,
+        "position": "learned",
+        "rope": true,
+        "rope_base": 10000.0,
+        "seed": 2,
+        "weight_decay": 0.0017495608522712022,
+        "window": 64
+      },
+      "train_max_samples_per_seq": null
+    },
+    "tf_pt_s3": {
+      "feature_groups": [
+        "current"
+      ],
+      "model": "transformer",
+      "params": {
+        "cat_dim": 8,
+        "d_model": 96,
+        "dropout": 0.1633396927448641,
+        "event_dim": 32,
+        "event_only": false,
+        "ff_mult": 2,
+        "lr": 0.0016145690053854375,
+        "n_heads": 8,
+        "n_layers": 4,
+        "position": "learned",
+        "rope": true,
+        "rope_base": 10000.0,
+        "seed": 3,
+        "weight_decay": 0.0017495608522712022,
+        "window": 64
+      },
+      "train_max_samples_per_seq": null
+    },
+    "gru_pos_best": {
+      "feature_groups": [
+        "current"
+      ],
+      "model": "gru",
+      "params": {
+        "cat_dim": 8,
+        "d_model": 128,
+        "dropout": 0.16536130326296872,
+        "event_dim": 32,
+        "event_only": false,
+        "hidden": 96,
+        "lr": 0.0003000000000000001,
+        "num_layers": 3,
+        "position": "learned",
+        "readout": "attn",
+        "weight_decay": 0.01,
+        "window": 64
+      },
+      "train_max_samples_per_seq": null
+    },
+    "gru_pos_best_s1": {
+      "feature_groups": [
+        "current"
+      ],
+      "model": "gru",
+      "params": {
+        "cat_dim": 8,
+        "d_model": 128,
+        "dropout": 0.16536130326296872,
+        "event_dim": 32,
+        "event_only": false,
+        "hidden": 96,
+        "lr": 0.0003000000000000001,
+        "num_layers": 3,
+        "position": "learned",
+        "readout": "attn",
+        "seed": 1,
+        "weight_decay": 0.01,
+        "window": 64
+      },
+      "train_max_samples_per_seq": null
+    },
+    "gru_pb_s2": {
+      "feature_groups": [
+        "current"
+      ],
+      "model": "gru",
+      "params": {
+        "cat_dim": 8,
+        "d_model": 128,
+        "dropout": 0.16536130326296872,
+        "event_dim": 32,
+        "event_only": false,
+        "hidden": 96,
+        "lr": 0.0003000000000000001,
+        "num_layers": 3,
+        "position": "learned",
+        "readout": "attn",
+        "seed": 2,
+        "weight_decay": 0.01,
+        "window": 64
+      },
+      "train_max_samples_per_seq": null
+    },
+    "gru_pb_s3": {
+      "feature_groups": [
+        "current"
+      ],
+      "model": "gru",
+      "params": {
+        "cat_dim": 8,
+        "d_model": 128,
+        "dropout": 0.16536130326296872,
+        "event_dim": 32,
+        "event_only": false,
+        "hidden": 96,
+        "lr": 0.0003000000000000001,
+        "num_layers": 3,
+        "position": "learned",
+        "readout": "attn",
+        "seed": 3,
+        "weight_decay": 0.01,
+        "window": 64
+      },
+      "train_max_samples_per_seq": null
+    },
+    "lstm_pos_tuned": {
+      "feature_groups": [
+        "current"
+      ],
+      "model": "lstm",
+      "params": {
+        "cat_dim": 8,
+        "d_model": 128,
+        "dropout": 0.29939663131776534,
+        "event_dim": 32,
+        "event_only": false,
+        "hidden": 128,
+        "lr": 0.00030575550355233986,
+        "num_layers": 2,
+        "position": "learned",
+        "readout": "attn",
+        "weight_decay": 0.0005572576942326736,
+        "window": 64
+      },
+      "train_max_samples_per_seq": null
+    },
+    "lstm_pos_tuned_s1": {
+      "feature_groups": [
+        "current"
+      ],
+      "model": "lstm",
+      "params": {
+        "cat_dim": 8,
+        "d_model": 128,
+        "dropout": 0.29939663131776534,
+        "event_dim": 32,
+        "event_only": false,
+        "hidden": 128,
+        "lr": 0.00030575550355233986,
+        "num_layers": 2,
+        "position": "learned",
+        "readout": "attn",
+        "seed": 1,
+        "weight_decay": 0.0005572576942326736,
+        "window": 64
+      },
+      "train_max_samples_per_seq": null
+    },
+    "lstm_pt_s2": {
+      "feature_groups": [
+        "current"
+      ],
+      "model": "lstm",
+      "params": {
+        "cat_dim": 8,
+        "d_model": 128,
+        "dropout": 0.29939663131776534,
+        "event_dim": 32,
+        "event_only": false,
+        "hidden": 128,
+        "lr": 0.00030575550355233986,
+        "num_layers": 2,
+        "position": "learned",
+        "readout": "attn",
+        "seed": 2,
+        "weight_decay": 0.0005572576942326736,
+        "window": 64
+      },
+      "train_max_samples_per_seq": null
+    },
+    "lstm_pt_s3": {
+      "feature_groups": [
+        "current"
+      ],
+      "model": "lstm",
+      "params": {
+        "cat_dim": 8,
+        "d_model": 128,
+        "dropout": 0.29939663131776534,
+        "event_dim": 32,
+        "event_only": false,
+        "hidden": 128,
+        "lr": 0.00030575550355233986,
+        "num_layers": 2,
+        "position": "learned",
+        "readout": "attn",
+        "seed": 3,
+        "weight_decay": 0.0005572576942326736,
+        "window": 64
+      },
+      "train_max_samples_per_seq": null
+    }
+  },
+  "fitted_on": "holdout",
+  "run_id": "20261207-212435",
+  "n_samples": 118157
+}

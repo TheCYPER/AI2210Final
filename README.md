@@ -111,7 +111,9 @@ reads only those files, so LightGBM and PyTorch never share a process. `<name>`
 is the model name; pass `--tag` to keep several runs of one model type apart,
 e.g. `--mode train --model transformer --params '{"seed": 1}' --tag tf_seed1`,
 then `--models transformer,tf_seed1,gru`. The opt-in `scripts/run_all.sh blend`
-stage reproduces the blend of the three final models.
+stage reproduces the earlier three-model blend and the `final` stage the
+four-member blend; the final 12-member blend is described under
+*Final blend (12 members)* below.
 
 Useful overrides: `--params '{"order": 2}'` (deep models also accept any
 training setting, e.g. `'{"lr": 3e-4, "window": 128}'`), `--features current,lags,time_gaps`,
@@ -175,12 +177,16 @@ run to [`experiments.md`](experiments.md), the results table used in the report.
 | gru | last 64 raw rows | 1.4451 | 1.4479 ± 0.0026 † | 1.4644 | — |
 | lstm | last 64 raw rows | 1.4455 | 1.4466 ± 0.0029 † | — | — |
 | transformer (RoPE) | last 64 raw rows | 1.4244 | 1.4280 ± 0.0040 † | 1.4358 | — |
-| blend (0.66 transformer + 0.26 gru + 0.08 lgbm) | the three models' saved predictions | **1.4170** | — | — | — |
+| blend (0.66 transformer + 0.26 gru + 0.08 lgbm) | the three models' saved predictions | 1.4170 | — | — | — |
+| **final blend** (12 members, see below) | tuned transformer, gru, lstm + learned positions, 4 seeds each | **1.3917** | — | **1.4196** | — |
 
 LightGBM's CV and test rows use the Optuna-tuned parameters (tuned holdout
-1.4776); its holdout row and the deep models use the defaults. This table
-shows the default configurations; the tuned final models and their blend
-(holdout 1.3969, test 1.4154) are under *Final models and blend* below.
+1.4776); its holdout row and the other deep-model rows use the defaults. Apart
+from the last row, this table shows the default configurations. The
+three-model blend was never scored on the test set; blend holdout scores are
+cross-fitted. The final 12-member blend is under *Final blend (12 members)*
+below, and a four-member blend of single runs built in parallel (holdout
+1.3969, test 1.4154) under *Four-member blend and error analysis*.
 
 † The deep models' CV ran on a CUDA GPU; their holdout and test numbers come
 from Apple MPS. The two are not bit-identical: fold 1 of the CV is the holdout split, and the same
@@ -199,6 +205,50 @@ The test set has 900 prefixes, so one test score has a standard
 error of about 0.04: rank models on holdout and CV. Ablations and generation
 diagnostics are in [`results/summary.md`](results/summary.md); every run is in
 [`experiments.md`](experiments.md).
+
+### Final blend (12 members)
+
+The final model blends 12 networks: the tuned Transformer, GRU and LSTM
+(settings under *Hyperparameter search* below), each with learned position
+vectors and each trained with four seeds (2210, 1, 2, 3). The mixture weights
+were fitted on the holdout predictions (EM, row 202; the Transformer seeds get
+0.56 in total, the LSTM seeds 0.30, the GRU seeds 0.14) and saved in
+`results/blend_final_weights.json` before any test prediction existed. For the
+test run every member was refit on all training sequences (`--mode evaluate`),
+and `--mode blend_test` applied the saved weights once (rows 203–215).
+
+| | holdout | test |
+|-|---------|------|
+| transformer, mean of 4 seeds | 1.4059 | 1.4293 |
+| gru, mean of 4 seeds | 1.4084 | 1.4312 |
+| lstm, mean of 4 seeds | 1.4060 | 1.4398 |
+| mean of the 12 members | 1.4067 | 1.4334 |
+| blend, fixed weights | 1.3917 (cross-fitted) | **1.4196** |
+
+Blending gains about as much on the test set as on the holdout: 0.0138 below
+the members' mean loss (paired 95% CI 0.0108–0.0169, bootstrap over the 900
+test sequences), against 0.0150 on the holdout. Every member scores 0.018–0.037
+worse on the test set than on the holdout. The untuned baselines show a gap of
+the same size (Markov +0.034, logreg +0.028), so choosing the members on the
+holdout explains at most a small part of it; the rest comes from which
+prefixes the test set holds (one per sequence, 900 in all, against 118,157
+cutoffs on the holdout). With a standard error of 0.044 for one test score, the
+test set does not rank the three kinds: the LSTM seeds trail the Transformer
+seeds by 0.010 on it (paired 95% CI 0.000–0.021) but are level on the holdout.
+The numbers are in `results/blend_final_test.json` and
+`results/blend_final_test_ci.json`.
+
+The four-member blend below (one run per model family plus LightGBM, trained
+on another machine) was built in parallel and also scored once on the test set:
+1.3969 on the holdout and 1.4154 on test. The two test scores differ by less
+than test noise, so the choice follows the holdout, as for every other choice
+in this project: the 12-member blend is the final model.
+
+To reproduce it, take each member's tag and settings (seed included) from
+`member_configs` in `results/blend_final_weights.json`, run
+`--mode train` and `--mode evaluate` with `--params` and `--tag` for each, then
+`--mode blend --models <the 12 tags>` and `--mode blend_test`. The members were
+trained on an A100 GPU; CUDA and MPS runs are not bit-identical.
 
 ### Hyperparameter search (deep models)
 
@@ -233,10 +283,28 @@ settings still help, by a little more than half as much (rows 177 and 178):
 | gru | 1.4171 ± 0.0037 | 1.4107 ± 0.0028 | −0.0064 (−0.0070 to −0.0057) |
 | transformer | 1.4146 ± 0.0022 | 1.4078 ± 0.0031 | −0.0068 (−0.0074 to −0.0062) |
 
-The LSTM was checked on the holdout split only: 1.4107 → 1.4057 (second seed
-1.4063). Quote the CV figures rather than single holdout runs: on the same
-split the picked Transformer scores 1.4021 with seed 0 and 1.4082 with seed 1,
-a wider seed spread than the default's (1.4115–1.4124 over four seeds).
+The LSTM was checked on the holdout split only: 1.4107 → 1.4057.
+
+**Seed spread of the picked settings** (learned positions, holdout split; the
+default seed 2210 and seeds 1, 2, 3; rows 150, 152, 162, 163, 168, 171,
+196–201). The seed fixes the initial weights, the order of the training
+samples and the dropout masks, and nothing else: the split is the same.
+
+| model + learned positions | seeds 2210 / 1 / 2 / 3 | mean | std |
+|---------------------------|------------------------|------|-----|
+| transformer | 1.4021 / 1.4082 / 1.4065 / 1.4067 | 1.4059 | 0.0026 |
+| gru | 1.4076 / 1.4086 / 1.4083 / 1.4089 | 1.4084 | 0.0006 |
+| lstm | 1.4057 / 1.4063 / 1.4054 / 1.4066 | 1.4060 | 0.0005 |
+
+Averaged over the four seeds, the Transformer and the LSTM are level (paired
+difference −0.0001, 95% CI −0.0011 to +0.0009) and the GRU is 0.0025 behind
+(−0.0035 to −0.0014 against the Transformer). The picked Transformer moves
+more with the seed than the default one (1.4115–1.4124 over four seeds), so
+its first run, 1.4021, flatters it: quote the CV figures or the seed mean
+rather than a single holdout run. With the picked settings, Fourier time
+features add nothing on top of learned positions (1.4017 against 1.4021,
+row 193), and the one run with sinusoidal positions (1.4105, row 194) is
+behind every learned-position seed.
 
 **What the gain is made of** (holdout, one change at a time, no position
 vectors). The learning rate alone (1e-3 → 3e-4) gives the GRU −0.0073 of its
@@ -268,7 +336,10 @@ rate, the `last` readout, and half the recurrent learning rate with a 60-epoch
 limit. None gives a gain that clears seed noise; the largest, half the GRU
 learning rate, is −0.0021 for 44 epochs instead of 30.
 
-### Final models and blend
+### Four-member blend and error analysis
+
+This blend uses one run per model family. The final model is the 12-member
+blend above; the error analysis below was run on this four-member blend.
 
 `scripts/run_all.sh final` refits the best configuration of each model family
 once on the holdout split (for the blend weights) and once on all training
@@ -304,7 +375,10 @@ members and the three reference models of `why_models` on the holdout split
 7 members score 1.3969, 1.3964 and 1.3961: three more members gain 0.0008,
 under the seed spread of one run (0.002–0.006), and the reference models have
 no test predictions. Equal-weight averages are best with 3–5 members
-(1.3969–1.3971) and worse with all 7 (1.4014). The final blend keeps the four.
+(1.3969–1.3971) and worse with all 7 (1.4014). This blend keeps the four. The
+candidates here are one run per configuration; adding more seeds of the tuned
+members does help (3 → 12 members: 1.3941 → 1.3917 on the cluster runs, see
+*Final blend (12 members)*).
 
 **LightGBM barely enters the blend** (weight 0.022, against 0.08 in the blend
 of the default models). Its per-sample loss is the least correlated with the

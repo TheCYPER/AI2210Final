@@ -1,0 +1,39 @@
+{
+ "note": "Bootstrap over the 900 test sequences, 2000 draws, seed 2210. Reporting only: nothing was chosen with these numbers.",
+ "blend_test": {
+  "mean": 1.4196053382699922,
+  "se": 0.044098869067541895,
+  "ci_low": 1.3347095121687218,
+  "ci_high": 1.5064519872875162
+ },
+ "blend_minus_mean_member_loss": {
+  "mean": -0.013820187507551724,
+  "se": 0.0015565542939818663,
+  "ci_low": -0.01687360786540359,
+  "ci_high": -0.010847840554451817
+ },
+ "holdout_mean_member": 1.406743830197513,
+ "test_mean_member": 1.4334255257775441,
+ "weight_by_kind": {
+  "tf": 0.5564291434442028,
+  "gru": 0.14374546871066,
+  "lstm": 0.29982538784513735
+ },
+ "kind_mean_member_test": {
+  "tf": 1.4292938313422496,
+  "gru": 1.4312172400385954,
+  "lstm": 1.4397655059517875
+ },
+ "lstm_minus_tf_seed_mean_test": {
+  "mean": 0.010471674609537834,
+  "se": 0.005262884080558887,
+  "ci_low": 0.00036300371643254597,
+  "ci_high": 0.020614288171687378
+ },
+ "gru_minus_tf_seed_mean_test": {
+  "mean": 0.0019234086963455354,
+  "se": 0.005285926798732251,
+  "ci_low": -0.008247809952574674,
+  "ci_high": 0.01217343912751051
+ }
+}
