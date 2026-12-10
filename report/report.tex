@@ -1,0 +1,607 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlist{nosep,leftmargin=1.2em}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\setlength{\textfloatsep}{8pt}
+\setlength{\floatsep}{6pt}
+
+% ---- fill in before submission (shown in red until replaced) -------------
+\newcommand{\fillin}[1]{\textcolor{red}{[#1]}}
+\newcommand{\teamname}{\fillin{Team name}}
+\newcommand{\studentnames}{Che (Percy) Liu \quad Yintong Wang \quad Yonghan Yang}
+% ---------------------------------------------------------------------------
+
+\newcommand{\row}[1]{\textsuperscript{\,[#1]}}  % row of experiments.md
+
+\begin{document}
+
+% =============================== cover page ===============================
+\begin{titlepage}
+\centering
+\vspace*{4cm}
+{\Large AI2210 -- Deep Learning \& Neural Networks\par}
+\vspace{1.2cm}
+{\huge\bfseries EventFlow: Temporal Event Prediction\par}
+\vspace{0.6cm}
+{\Large Group Project Report\par}
+\vspace{2cm}
+{\large \textbf{Team:} \teamname\par}
+\vspace{0.5cm}
+{\large \studentnames\par}
+\vspace{2cm}
+{\normalsize Code and experiment log: \url{https://github.com/TheCYPER/AI2210Final}\par}
+\vfill
+{\normalsize December 2026\par}
+\end{titlepage}
+
+% ================================ body ====================================
+\section{Task and validation protocol}
+
+Each of the 6,500 training histories is a chronologically ordered table of
+events (14 classes) with timestamps, five categorical context columns, a
+severity level and 16 sensor readings. For each of 900 test prefixes
+(90--220 rows) we must output a distribution over the next event; the metric
+is multiclass log loss in nats (lower is better).
+
+\textbf{Samples.} A sample is a cutoff row $t$ of a training sequence: rows
+$0..t$ are observed and the target is the event at $t{+}1$. Training uses every
+cutoff; validation uses only cutoffs whose prefix length is 90--220, so the
+validation set has the same prefix lengths as the test set.
+
+\textbf{Splits.} All splits are grouped by sequence, so a system never appears
+on both sides. Model development uses a grouped 80/20 holdout split (5,200 /
+1,300 sequences, 118,157 validation cutoffs) and, for decisions that need more
+power, grouped 5-fold cross-validation. Networks early-stop on a slice of the
+\emph{training} sequences, so the reported validation score is never the one
+used to pick the epoch. Every preprocessing step that learns from data
+(category vocabularies, sensor means and standard deviations) is fitted on the
+training part only. The test labels are read once, after all choices were
+fixed, and are never used for training or selection.
+
+\textbf{Noise level.} Two runs of the same network with different random seeds
+differ by 0.001--0.006 nats on holdout (Section~\ref{sec:opt}), and a test score
+on 900 prefixes has a standard error of about 0.04. We therefore rank models
+on holdout or CV, report paired bootstrap intervals (resampling sequences) for
+differences, and treat differences below about 0.004 between single runs as
+noise. All runs are logged in \texttt{experiments.md}; superscripts
+like \row{32} cite its rows.
+
+% ==========================================================================
+\section{Data understanding}
+
+\textbf{Basic properties.} The training set has 1,203,963 rows; sequences have
+120--250 rows (median 185). The classes are skewed: \textsc{recovery} is 27\%
+of training events and 31\% of test targets, the five rarest classes together
+under 8\%. About 1.2--1.6\% of each sensor reading is missing. Time gaps
+between rows range from 0.05 to 7.5 (median 0.96). \texttt{device\_family} and
+\texttt{firmware\_channel} are constant within a sequence, and
+\texttt{subsystem} is fully determined by the event type.
+
+\textbf{Measuring what matters for the next event.} Most columns are correlated
+with the \emph{current} event, which any model sees anyway. We therefore
+measured, at test-like cutoffs, the conditional mutual information
+$I(\text{next}; X \mid \text{current})$ between the next event and a column
+$X$ given the current event, and subtracted a baseline obtained by shuffling
+$X$ within strata of the current event (finite-sample bias). Three findings
+shaped everything that followed:
+
+\begin{itemize}
+\item \textbf{Several columns carry nothing.} The four
+  \texttt{telemetry\_ch\_*} channels and \texttt{ambient\_index} score
+  $\le 0.0007$ nats against a shuffled baseline of about 0.0015, i.e.\ they are
+  noise for this task, and so are the categorical context columns
+  ($\le 0.0006$). The informative sensors reach 0.030 nats
+  (\texttt{vibration\_reading}).
+\item \textbf{History matters only up to about 32 rows.} The information the
+  event $k$ rows back adds on top of the current event falls from 0.0996 nats
+  ($k{=}1$) to 0.0307 ($k{=}16$), 0.0176 ($k{=}24$) and 0.0061 ($k{=}32$), and
+  stays below 0.004 from $k{=}48$ on. The unconditional curve
+  (Fig.~\ref{fig:history}, left) bends at $k\approx20$ and reaches a floor of
+  about 0.006 nats by $k\approx35$.
+\item \textbf{What matters is which events happened recently, not their exact
+  order.} A Markov chain on event types improves from order 1 to 2 (1.7728 →
+  1.6738) and 3 (1.652) but overfits at order 4 (1.742). The latest occurrence
+  of the important event types lies within the last 16 rows at only 34--66\%
+  of cutoffs but within 48 rows at 58--91\% (Fig.~\ref{fig:history}, right).
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/why_history_in_the_data.png}
+\caption{Left: mutual information between the next event and the event $k$
+rows earlier (holdout cutoffs, log scale). Right: share of cutoffs at which
+the latest event of each type lies within the last $W$ rows.}
+\label{fig:history}
+\end{figure}
+
+% ==========================================================================
+\section{Representations and feature engineering}
+\label{sec:features}
+
+\textbf{Tabular rows for classical models.} A tree model sees one vector per
+sample, so the history has to be summarised by hand. Every feature of row $t$
+is computed only from rows $\le t$ of the same sequence (shifts, cumulative
+sums, forward fills), so the features of a test prefix's last row equal those
+of the same row inside a full sequence; a unit test checks this for every
+group. One sample per cutoff gives 959,058 training rows on the holdout split.
+The design follows the EDA: the last one or two events exactly, then
+\emph{which} events occurred recently and \emph{how long ago}.
+\fillin{667-row LightGBM probe from the EDA: one sentence on its setup and what it showed; it is not in the repository's log.}
+
+\begin{table}[h]
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrr@{}}
+\toprule
+group & what it summarises & columns & removing it (holdout) \\
+\midrule
+\texttt{current} & event, 5 categorical columns, severity, 16 sensors & 6 cat + 17 & $-0.0005$ \\
+\texttt{lags} & event types of the previous 3 rows & 3 cat & $+0.0029$ \\
+\texttt{time\_gaps} & last 3 gaps, mean gap over 20 rows & 4 & $+0.0059$ \\
+\texttt{window\_counts} & share of each event type in the last 20 rows & 14 & $+0.0303$ \\
+\texttt{time\_since} & time since the latest event of each type & 14 & $+0.0247$ \\
+\texttt{sensor\_rolling} & 20-row mean of each sensor and deviation from it & 32 & $+0.0016$ \\
+\texttt{multi\_window\_counts} & event shares over the last 5, 10 and 40 rows & 42 & $-0.011$ when added \\
+\bottomrule
+\end{tabular}
+\caption{LightGBM feature groups (204 model columns after one-hot encoding)
+and one-at-a-time ablations against the six-group model (1.4808)\row{21--26, 73}.}
+\label{tab:groups}
+\end{table}
+
+The ablations in Table~\ref{tab:groups} confirm the EDA. Recent class shares
+and time-since features are worth 0.030 and 0.025 nats, the three exact lags
+only 0.003. The 20-row window is the best single count window (8 rows: 1.5082,
+20: 1.4808, 48: 1.5109)\row{67--72}, and adding shares over 5, 10 and 40 rows
+gains another 0.011\row{73}. \emph{What did not help:} the raw current row
+(removing it changes nothing because the other groups contain the same
+information), rolling sensor statistics (+0.0016), and the five uninformative
+sensors: dropping them with \texttt{--drop\_columns} gives 1.4658 against
+1.4665, a gain of 0.0007 (paired 95\% CI 0.0002--0.0013)\row{192}, too small to
+justify refitting the final models.
+
+\textbf{Sequences for the networks.} The networks read the last $W$ raw rows.
+Each row is encoded as an event embedding (32 dimensions), one embedding per
+categorical column (8 each), the standardised sensors with a missing-value
+flag per sensor (missing values set to 0), and $\log(1+\Delta t)$ of the time
+gap; a linear layer maps this to the model width. Input-group ablations on the
+Transformer (holdout reference 1.4244) show that the sensors are worth 0.015
+(1.4395)\row{32} and the time gap 0.014 (1.4385)\row{33}, while the categorical
+columns are worth nothing (1.4247)\row{34}, as the EDA predicted; with the event
+type alone the loss is 1.4566 (+0.032)\row{37}. Adding LightGBM's hand-made
+features as extra inputs (+0.0039), sensor first differences (+0.0040) or the
+absolute position in the sequence (+0.0023) did not help the Transformer.
+
+\textbf{Position encoding.} How a network knows the age of a row turned out to
+be the most important representation choice. The default Transformer uses
+rotary position embeddings (RoPE)~\cite{rope}, which rotate queries and keys
+by row index so that attention depends on the distance between rows; without
+any position information it loses 0.066 (1.4903)\row{36}. Our change
+(\texttt{"position": "learned"}) switches RoPE off and keeps a table of $W$
+trained vectors (\texttt{nn.Embedding(W, d\_model)}) indexed by \emph{rows back
+from the cutoff row} (the last row is 0), not by position in the window, so a
+row's vector does not depend on how much padding the window has. The vector is
+added to the row's input encoding before the first layer. The GRU and LSTM get
+the same table, multiplied by the padding mask so padded slots stay empty.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}lcc>{\raggedright\arraybackslash}p{5.6cm}@{}}
+\toprule
+model (window 64) & without & with learned vectors & other variants \\
+\midrule
+Transformer & 1.4209 (RoPE) & 1.4123 (4 seeds: mean 1.4120) & sinusoidal 1.4108--1.4120; ALiBi 1.4598; RoPE by time 1.4380; RoPE + learned 1.4120 \\
+GRU & 1.4442 & 1.4131 (3 seeds: mean 1.4140) & --- \\
+LSTM & 1.4436 & 1.4107 (2nd seed 1.4150) & --- \\
+\bottomrule
+\end{tabular}
+\caption{Effect of rows-back position vectors (holdout)\row{100--103, 114--121, 140--144}.}
+\label{tab:pos}
+\end{table}
+
+Learned vectors improve the Transformer by 0.009 and the recurrent networks by
+0.031--0.033 (Table~\ref{tab:pos}). Fixed sinusoidal vectors indexed the same way
+work as well, so what matters is the indexing by rows back, not the training;
+ALiBi~\cite{alibi} (+0.039) and rotation by elapsed time instead of row index
+(+0.017) are worse. Section~\ref{sec:why} shows what the vectors change.
+
+% ==========================================================================
+\section{Models and comparison}
+
+We compare three classical and three deep approaches, all trained on the same
+samples and scored on the same cutoffs (Table~\ref{tab:models}).
+
+\begin{itemize}
+\item \textbf{Markov chain} (order 1, additive smoothing): uses only the
+  current event type. Transparent, but it cannot use measurements or older
+  history.
+\item \textbf{Logistic regression} (course template): the current row only.
+  A linear model on one row; it cannot see temporal context.
+\item \textbf{LightGBM}~\cite{lightgbm}: gradient-boosted trees on the
+  hand-made causal features of Section~\ref{sec:features}. Strong on tabular
+  data, fast, and its features are interpretable; but it only sees what the
+  features summarise, and the summary has to be designed by hand.
+\item \textbf{GRU}~\cite{gru} and \textbf{LSTM}~\cite{lstm}: recurrent
+  networks over the last 64 raw rows, read in order, followed by a readout and
+  a softmax over 14 classes. They learn their own summary of the history, but
+  compress it into a fixed state and process rows sequentially (slower to
+  train). The LSTM is the GRU's control: same sizes, \texttt{nn.LSTM} instead
+  of \texttt{nn.GRU}.
+\item \textbf{Transformer}~\cite{transformer}: causal self-attention over the
+  last 64 rows (3 layers, width 128, 4 heads by default), prediction from the
+  cutoff row. Every row can attend to every earlier row directly, but it needs
+  an explicit position encoding and more data to train well.
+\end{itemize}
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}lllll@{}}
+\toprule
+model & information used & holdout & 5-fold CV & test \\
+\midrule
+uniform & nothing & 2.6391 & --- & 2.6391 \\
+Markov (order 1) & current event & 1.7728 & 1.7746 $\pm$ 0.0032 & 1.8071 \\
+logistic regression & current row & 1.7247 & 1.7283 $\pm$ 0.0036 & 1.7526 \\
+LightGBM, tuned & 6 feature groups & 1.4776 & 1.4808 $\pm$ 0.0021 & 1.4809 \\
+GRU, default & last 64 rows & 1.4451 & 1.4479 $\pm$ 0.0026 & 1.4644 \\
+LSTM, default & last 64 rows & 1.4455 & 1.4466 $\pm$ 0.0029 & --- \\
+Transformer (RoPE), default & last 64 rows & 1.4244 & 1.4280 $\pm$ 0.0040 & 1.4358 \\
+\midrule
+LightGBM, final & 7 feature groups & 1.4665 & --- & 1.4738 \\
+GRU, tuned + learned pos.\ & last 64 rows & 1.4084$^\ast$ & 1.4107 $\pm$ 0.0028 & 1.4312$^\ast$ \\
+LSTM, tuned + learned pos.\ & last 64 rows & 1.4060$^\ast$ & --- & 1.4398$^\ast$ \\
+Transformer, tuned + learned pos.\ & last 64 rows & 1.4059$^\ast$ & 1.4078 $\pm$ 0.0031 & 1.4293$^\ast$ \\
+\midrule
+four-member blend (one run each + LightGBM) & saved predictions & 1.3969 & --- & 1.4154 \\
+\textbf{final: 12-member blend} (3 networks $\times$ 4 seeds) & saved predictions & \textbf{1.3917} & --- & \textbf{1.4196} \\
+\bottomrule
+\end{tabular}
+\caption{Log loss of every approach. $^\ast$Mean of 4 seeds on a CUDA GPU: the
+members of the final blend\row{196--215}. The four-member blend uses single
+runs on Apple MPS (Transformer 1.4071 / 1.4275, GRU 1.4081 / 1.4288, LSTM
+1.4060 / 1.4238). Blend holdout scores are cross-fitted. The brief's reference
+test scores are 2.64, 1.81 and 1.75 for the first three rows.}
+\label{tab:models}
+\end{table}
+
+\textbf{Comparison.} Temporal context is worth far more than model class: the
+step from one row (logistic regression, 1.72) to hand-made history features
+(LightGBM, 1.48) is 0.25 nats. With default settings the networks beat the
+tuned LightGBM by 0.03--0.05 on CV, and the Transformer beats the GRU by 0.020
+(paired 95\% CI 0.019--0.021, pooled over five folds). After tuning and
+learned position vectors, averaged over four seeds, the Transformer and the
+LSTM are level on holdout (difference $-0.0001$, CI $-0.0011$ to 0.0009) and
+the GRU is 0.0025 behind: the choice of recurrence or attention matters much
+less than how the input encodes the age of each row.
+LightGBM stays 0.06 behind; it serves as a strong, interpretable baseline.
+
+% ==========================================================================
+\section{Optimisation and experimental rigour}
+\label{sec:opt}
+
+\textbf{Window length.} Without position vectors the recurrent networks are
+best at 32--36 rows (GRU: 16 rows 1.4951, 32 rows 1.4296, 36 rows 1.4238, 64
+rows 1.4442; LSTM best at 32 rows, 1.4313)\row{52--57, 80--88}, the same
+horizon the EDA found. The Transformer is flat from 48 to 220 rows
+(1.4209--1.4235), loses 0.008 at 32 rows and 0.066 at 16 rows. With learned
+position vectors the recurrent networks also stop preferring a short window
+(GRU 1.411--1.414 from 48 to 128 rows), so all final networks use 64 rows.
+
+\textbf{Hyperparameter search.} Each network was tuned with Optuna~\cite{optuna}
+(30 trials, window 64) on the holdout split, which is fold 1 of the CV. The
+picked settings were then run through the full 5-fold CV against the defaults:
+GRU 1.4479 → 1.4366 ($-0.0113$, CI $-0.0120$ to $-0.0105$), LSTM 1.4466 →
+1.4370 ($-0.0096$), Transformer 1.4280 → 1.4169 ($-0.0110$). The gain on the
+four folds the search never saw is as large ($-0.0115$, $-0.0095$, $-0.0118$),
+so it is not an artefact of keeping the best of 30 trials on one fold. Most of
+the recurrent networks' gain is the learning rate (10$^{-3}$ → 3$\cdot$10$^{-4}$:
+$-0.0073$ of the GRU's $-0.0103$); the Transformer's comes from its shape and
+regularisation. On top of learned position vectors the settings still help by
+0.006--0.007 on CV\row{177, 178}. LightGBM was tuned the same way (Optuna,
+1.4808 → 1.4776). Comparing search methods on the GRU, the Gaussian-process
+and TPE samplers placed more trials in the good region than random search (24
+and 22 of 30 better than the default, against 15), but their best scores
+differ by only 0.002--0.004, which a single study cannot rank.
+
+\textbf{Overfitting control.} Early stopping on a training slice, dropout and
+weight decay (both tuned), and checking that picked values at the edge of
+their range do not keep improving beyond it\row{164--175}. Temperature scaling
+was to be adopted only if it improved the cross-fitted holdout loss by more
+than 0.002; the best gain was 0.0008, so the networks' probabilities are used
+as they are (expected calibration error of the four-member blend: 0.006).
+
+\textbf{Seed variance.} The seed fixes the initial weights, the order of the
+training samples and the dropout masks; the split stays the same. Four seeds
+of each tuned network with learned positions give Transformer 1.4021 / 1.4082 /
+1.4065 / 1.4067, GRU 1.4076--1.4089 and LSTM 1.4054--1.4066 (standard deviations
+0.0026, 0.0006, 0.0005)\row{150, 152, 162, 163, 168, 171, 196--201}; untuned networks move by up to
+0.004 (Transformer with RoPE: 1.4209--1.4248). A single run can therefore move
+as much as the choice between architectures (seed means within 0.0025), so we
+compare architectures by seed means or CV, never by single holdout runs, and
+the final model averages several seed versions of each network.
+
+% ==========================================================================
+\section{Results, ablations and error analysis}
+
+\textbf{Final blend.} The final model blends 12 networks: the tuned
+Transformer, GRU and LSTM with learned positions, each trained with four seeds.
+The blend is a convex mixture of their probabilities with weights fitted by EM
+on holdout predictions only (Transformer seeds 0.56 in total, LSTM 0.30, GRU
+0.14) and saved before any test prediction existed\row{202}. Each member was
+then refitted on all training sequences, and the saved weights were applied to
+their test predictions once\row{203--215}. The holdout score, \textbf{1.3917},
+is cross-fitted (weights fitted on the other sequences), so choosing the
+weights does not bias it; equal weights give 1.3925 and the best single member
+1.4021. On test the blend scores \textbf{1.4196} (bootstrap 95\% CI
+1.335--1.506; accuracy 0.572, top-3 0.800). It is 0.0138 below its members'
+mean loss on test (paired CI 0.0108--0.0169), about as much as on holdout
+(0.0150), so the gain from blending carries over. Every member scores
+0.018--0.037 worse on test than on holdout; the untuned baselines show a gap of
+the same size (Markov +0.034, logistic regression +0.028), so the gap comes
+mostly from which prefixes the test set holds, not from selecting on holdout.
+
+\textbf{Ensemble size and the four-member blend.} A four-member blend (one
+run each of the three tuned networks plus LightGBM, trained on Apple MPS) was
+built in parallel and also scored once: 1.3969 on holdout, 1.4154 on test,
+better on test than its Transformer and GRU (paired CIs of the gain 0.002--0.023
+and 0.003--0.024). Adding weaker models to it barely helps: with three more
+reference networks (one run each), fitted weights over 4, 5 and 7 members give
+1.3969, 1.3964 and 1.3961, and equal weights over all 7 are worse (1.4014).
+Adding seed versions of the strong networks helps more (12 members: 1.3917),
+and LightGBM gets almost no weight in the four-member blend (0.022): its
+per-sample losses are the least correlated with the networks' (0.95 against
+0.98), but it is 0.06 worse, and the networks with position vectors already
+capture its count and recency information. We chose the 12-member blend
+because it is better on holdout, the criterion of every other choice in this
+project. The two test scores differ by 0.004, a tenth of one test score's
+standard error (0.044), so the test set neither contradicts nor settles the
+choice. The two blends' members ran on different hardware, where the same
+configuration and seed differs by 0.0003--0.005, so part of the 0.005 holdout
+gap may come from the hardware rather than the number of members.
+
+\textbf{Controlled ablations} (one factor at a time; all quoted above):
+removing temporal context (window 16: +0.066), removing position information
+(+0.066), removing sensors (+0.015), the time gap (+0.014), all side
+information (+0.032) or the categorical columns (+0.000) from the Transformer;
+removing class shares (+0.030), time-since (+0.025) or lags (+0.003) from
+LightGBM; replacing RoPE by learned rows-back vectors ($-0.009$; GRU $-0.031$).
+
+\textbf{What history the models use.}
+\label{sec:why}
+We replaced all rows older than the last $k$ with the rows of a different,
+randomly chosen cutoff and measured the loss as a function of $k$. Every
+network gains 0.09--0.13 between 24 and 48 rows of its own history and at most
+0.001 beyond 48 rows, matching the EDA's horizon. Gradient$\times$input
+attribution puts 70--74\% on the last 16 rows in every model. With and without
+position vectors the GRU scores the same when it sees only 24 rows (1.540 vs
+1.549); the gap opens at 32 ($-0.018$) and 48 rows ($-0.030$). The vectors
+therefore do not make the network look further back; they make it better at
+telling a 20-row-old event from a 40-row-old one. In the Transformer this is
+visible in the attention (Fig.~\ref{fig:attention}): with learned vectors the
+attention drops by about ten times at 20 rows back and again between 22 and 37
+rows, where the information curve of Fig.~\ref{fig:history} bends and
+flattens, i.e.\ the network has learned count windows with sharp edges, much
+like LightGBM's features. With RoPE the attention decays smoothly. This also
+explains why a plain GRU prefers a 32--36-row window: without position
+information, ``event X is somewhere in my window'' is itself a recency feature,
+and it is most useful when the window matches the data's horizon.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/why_attention_by_lag.png}
+\caption{Attention of the cutoff row to each earlier row (mean over heads and
+holdout cutoffs), final Transformer with learned rows-back vectors (left)
+and the RoPE Transformer (right).}
+\label{fig:attention}
+\end{figure}
+
+\textbf{Error analysis} (four-member blend, whose saved predictions are in the
+repository; 118,157 holdout cutoffs; Fig.~\ref{fig:errors}). Its networks use
+the final blend's configurations, and its members fail on largely the same
+cutoffs (per-sample loss correlations 0.95--0.98), so we expect the same error
+structure from the 12-member blend; we did not verify this on its predictions.
+\begin{itemize}
+\item \emph{Rare classes.} The nine least frequent next events are 23\% of
+  cutoffs but 45\% of the loss; each is predicted only 0.5--1.1 nats better
+  than its base rate, and most are confused with \textsc{recovery} (30\% of
+  cutoffs, 9\% of the loss).
+\item \emph{Change points.} Right after the event type changes (run length 1)
+  the loss is 1.60; inside a run of 5--10 identical events it is 0.83, and it
+  rises again past 10 (1.09) because runs end at unpredictable points.
+\item \emph{Time gaps.} The loss rises from 1.35 in the shortest fifth of gaps
+  to 1.44 in the longest.
+\item \emph{Prefix length} shows no trend (1.38--1.42 from 90 to 220 rows),
+  consistent with the short horizon.
+\item \emph{Shared failures.} Per-sample losses of the four members correlate
+  at 0.95--0.98. The blend beats its best member on 54.5\% of samples, and an
+  oracle choosing the best member per sample would reach 1.235, but no fixed
+  weighting can exploit this disagreement.
+\end{itemize}
+The remaining error is concentrated where the history carries little
+information about the next event: rare events, change points and long gaps.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/final_nll_slices.png}
+\caption{Holdout loss of the best member (LSTM) and the blend by current
+event, prefix length and run length of the current event.}
+\label{fig:errors}
+\end{figure}
+
+% ==========================================================================
+\section{Generative event-sequence analysis}
+
+\textbf{Procedure.} The final predictors use sensor readings that do not exist
+after the first generated step, so for generation we trained reduced
+event-only models (\texttt{event\_only: true}; next-event holdout loss of the
+event-only Transformer 1.4566). From 200 held-out sequences we take the first
+150 rows as the prefix and sample 30 further events autoregressively: sample
+from the predicted distribution, append, repeat. We draw 10 continuations per
+prefix (2,000 continuations, 60,000 events) with ancestral sampling at
+temperature 1.0; temperature 0.8 and top-$k{=}5$ are compared, and an
+event-only GRU and an order-1 Markov chain serve as references\row{40--44}.
+Generated continuations are compared with the real continuations of the same
+prefixes. As a \emph{noise floor} we compare those real continuations with a
+disjoint set of real continuations from other held-out sequences at the same
+offset: a generator cannot be expected to do better than two real samples.
+All distributional diagnostics are computed on the same number of sequences,
+because JSD is biased upward for small samples.
+
+\textbf{Diagnostics.} \emph{Marginal}: JSD between event frequencies, overall
+and per block of 10 steps (drift over the horizon). \emph{Ordering}: JSD
+between bigram and trigram frequencies. \emph{Diversity and memorisation}:
+distinct-$n$ (unique $n$-grams / all $n$-grams), the duplicate rate among
+continuations, and the mean Jaccard similarity of each continuation's 4-grams
+to its nearest training window.
+
+\begin{table}[h]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+& \multicolumn{2}{c}{marginal JSD} & \multicolumn{2}{c}{ordering JSD} & \multicolumn{3}{c}{diversity / memorisation} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-8}
+generator & all & steps 21--30 & 2-gram & 3-gram & distinct-3 & duplicates & NN 4-gram Jaccard \\
+\midrule
+real vs.\ real (floor) & 0.0019 & 0.0054 & 0.0119 & 0.0936 & 0.183 & 0 & 0.207 \\
+\textbf{Transformer, $T{=}1.0$} & \textbf{0.0013} & \textbf{0.0029} & \textbf{0.0114} & \textbf{0.0934} & \textbf{0.188} & \textbf{0} & \textbf{0.206} \\
+GRU, $T{=}1.0$ & 0.0022 & 0.0047 & 0.0122 & 0.0914 & 0.178 & 0 & 0.210 \\
+Transformer, $T{=}0.8$ & 0.0076 & 0.0114 & 0.0282 & 0.1061 & 0.131 & 0 & 0.238 \\
+Transformer, top-$k{=}5$ & 0.0210 & 0.0253 & 0.0543 & 0.1176 & 0.096 & 0 & 0.248 \\
+Markov, order 1 & 0.0023 & 0.0029 & 0.0141 & 0.1256 & 0.200 & 0 & 0.154 \\
+\bottomrule
+\end{tabular}
+\caption{Generated vs.\ real continuations (200 prefixes $\times$ 10 samples
+$\times$ 30 steps). JSD in bits; lower is better for JSD, and the floor row
+gives the value expected from real data for the other columns.}
+\label{tab:gen}
+\end{table}
+
+\textbf{Example} (last observed events of one held-out prefix, then the real
+continuation and two of the Transformer's samples, first 8 steps):\\[2pt]
+{\small\raggedright
+\textit{Prefix:} \dots\ \textsc{vib\_warning, temp\_warning, temp\_warning, temp\_warning, cooling\_activated, maint\_check, vib\_warning, cooling\_activated}\\
+\textit{Real:} \textsc{vib\_warning, temp\_warning, cooling\_fault, cooling\_activated, maint\_check, temp\_warning, maint\_check, cooling\_activated}\\
+\textit{Sample 1:} \textsc{vib\_warning, temp\_warning, maint\_check, temp\_warning, temp\_warning, temp\_warning, temp\_warning, cooling\_activated}\\
+\textit{Sample 2:} \textsc{vib\_warning, emergency\_stop, vib\_warning, vib\_warning, emergency\_stop, maint\_check, vib\_warning, vib\_warning}\par}
+
+\textbf{What the generator captures.} With plain sampling at $T{=}1.0$ the
+Transformer is indistinguishable from real data on every diagnostic at this
+sample size: its marginal, bigram and trigram JSDs are at or below the
+real-vs-real floor, and they stay there over the whole 30-step horizon
+(steps 21--30: 0.0029 against a floor of 0.0054), so the samples do not drift
+away from realistic event mixes. The order-sensitive trigram JSD separates the
+generators: the order-1 Markov chain matches the marginals (0.0023) and
+bigrams nearly as well, but its trigram JSD (0.126) is well above the floor
+(0.094), because it cannot represent dependencies beyond one step. The
+continuations are locally coherent in the way the data are: warnings are
+followed by cooling or maintenance actions, and runs of \textsc{recovery}
+appear after component replacement (example above and
+\texttt{results/generation/*/examples.md}).
+
+\textbf{Diversity and memorisation.} No continuation is duplicated, distinct-3
+matches the real value (0.188 vs.\ 0.183), and the nearest-neighbour 4-gram
+similarity to training windows equals that of real held-out data (0.206 vs.\
+0.207), so there is no sign of copying training sequences. Truncated decoding
+shows the expected failure mode: temperature 0.8 and especially top-$k{=}5$
+lower diversity (distinct-3 0.131 and 0.096), raise the similarity to
+training windows (0.238, 0.248) and distort the marginals by over-producing the
+most likely events (marginal JSD 4--11 times the floor).
+
+\textbf{Longer-range structure.} $n$-grams only reach three steps, so we
+added three diagnostics computed from the same saved rollouts
+(\texttt{scripts/generation\_structure.py}; Fig.~\ref{fig:genstruct}).
+(i) \emph{Lag-$k$ pair JSD}: the JSD between the distributions of
+(event at $t$, event at $t{+}k$) pairs for $k$ up to 16, i.e.\ whether events
+several steps apart co-occur as in real data. (ii) \emph{Run-length JSD}:
+whether bursts of one repeated event are as long as in real data.
+(iii) \emph{Prefix-affinity gain}: how much more each 10-step block of a
+continuation resembles the event mix of its own prefix (last 64 rows) than
+that of the other 199 prefixes ($1-$ total-variation distance, own minus
+others). Subtracting the same continuation's affinity to other prefixes
+cancels properties of the generator as a whole, so 0 means the block no
+longer reflects which system it continues. Generated JSDs are averaged over
+20 random size-matched subsets, because one subset moves a JSD by about 0.002.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.88\linewidth]{figures/generation_structure.png}
+\caption{Left: JSD between real and generated (event $t$, event $t{+}k$) pair
+distributions (mean $\pm$ SD over 20 subsets; dashed: two sets of real
+continuations). Right: prefix-affinity gain per 10-step block ($\pm$1.96 SE
+over prefixes); real continuations give the target.}
+\label{fig:genstruct}
+\end{figure}
+
+The Transformer at $T{=}1.0$ stays within about one subset-SD of the floor at
+every lag (lag 1: 0.0122 vs.\ 0.0119; lag 8: 0.0143 vs.\ 0.0124; lag 16:
+0.0235 vs.\ 0.0228), and its run lengths match real data (0.0009 vs.\ 0.0011).
+The GRU drifts slightly above the floor as the lag grows (lag 8: 0.0178). The
+Markov chain shows the failure the rubric warns about: it matches the
+marginals and the lag-1 pairs (0.0125), but its pair JSD doubles at lag 2
+(0.025) and is about four times the floor at lags 4 and 8 (0.047--0.049):
+realistic counts and transitions, unrealistic ordering beyond one step.
+Truncated decoding is 2.5--5 times the floor up to lag 8 and makes bursts too
+long (run-length JSD 0.006 against 0.001). For sequence-level structure, real continuations keep an affinity gain
+of 0.029 ($\pm$0.010 SE) in steps 1--10, falling to 0.012--0.017 later. The
+networks match this in the first block (0.029--0.030), while the Markov chain
+reaches only 0.017 ($\pm$0.004) and has forgotten the system by steps 21--30
+(0.001 $\pm$ 0.004), against 0.012 ($\pm$0.005) for the Transformer.
+
+\textbf{Limitations.} Ground truth is one real continuation per prefix, so
+the diagnostics have limited power: they show that differences from real data
+are smaller than the difference between two real samples, not that none
+exist; the affinity gains in later blocks have standard errors close to their
+size. The networks see 64 rows, so after 30 generated steps almost half their
+input is their own output, which is where the affinity gain weakens. Time gaps
+and sensor values are not generated.
+
+% ==========================================================================
+\section{Conclusions and limitations}
+
+The task has a short memory: the next event depends on the current event, the
+last one or two events, and which event types occurred in roughly the last 32
+rows and how long ago. Every result points the same way. Features that encode
+recency (class shares, time-since) carry LightGBM; plain recurrent networks
+prefer a window of this length; and the largest single improvement to the
+recurrent networks ($-0.031$, against $-0.010$ to $-0.011$ from tuning) came
+from telling them how many rows back each input lies. Once they
+know that, the GRU, LSTM and Transformer perform the same within seed noise,
+and a blend of four seed versions of each reaches 1.3917 on holdout and
+1.4196 on the test set (baselines: 1.75--1.81).
+
+\emph{Limitations.} The test set's 900 prefixes give a standard error of about
+0.04, so the test score cannot rank models whose validation scores differ by
+0.001--0.01. The members were tuned on the same holdout split that fits the
+blend weights; cross-fitting removes the bias of the weights but not that of
+model selection. Rare events after change points remain the main source of
+error, and no model we tried predicts them much better than their base rate.
+
+\emph{Reproducibility.} \texttt{scripts/run\_all.sh} runs every stage from the
+provided CSV files; \texttt{README.md} lists the commands, and every number in
+this report traces to a row of \texttt{experiments.md} or a file in
+\texttt{results/}.
+
+% ============================== references ================================
+\begin{thebibliography}{9}\small
+\bibitem{lightgbm} G.~Ke et al. LightGBM: A highly efficient gradient boosting decision tree. \emph{NeurIPS}, 2017.
+\bibitem{gru} K.~Cho et al. Learning phrase representations using RNN encoder--decoder for statistical machine translation. \emph{EMNLP}, 2014.
+\bibitem{lstm} S.~Hochreiter and J.~Schmidhuber. Long short-term memory. \emph{Neural Computation}, 9(8), 1997.
+\bibitem{transformer} A.~Vaswani et al. Attention is all you need. \emph{NeurIPS}, 2017.
+\bibitem{rope} J.~Su et al. RoFormer: Enhanced transformer with rotary position embedding. \emph{Neurocomputing}, 568, 2024.
+\bibitem{alibi} O.~Press, N.~A.~Smith and M.~Lewis. Train short, test long: Attention with linear biases enables input length extrapolation. \emph{ICLR}, 2022.
+\bibitem{optuna} T.~Akiba et al. Optuna: A next-generation hyperparameter optimization framework. \emph{KDD}, 2019.
+\end{thebibliography}
+
+\end{document}

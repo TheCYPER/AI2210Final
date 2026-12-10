@@ -12,9 +12,9 @@ is better. "Holdout" is the grouped 80/20 split (5,200 / 1,300 sequences,
 |---|---|
 | **ED** | The exploratory data analysis: `data_exploration/` (`python main.py --mode eda`, writes `outputs/eda/eda_summary.json`, `eda_detail.json` and 8 figures). |
 | **"text length … ~32 weeks"** | History length in **rows** (events), not text or weeks. The EDA measures how much the event *k* rows back tells about the next event; it drops by two thirds between 24 and 32 rows (below). |
-| **"667 rows" for LightGBM** | Not found anywhere: no file, log row or setting has this value. What the code builds is **one sample per cutoff row** (959,058 training samples on the holdout split) with **204 model columns** from **7 feature groups**. If "667" was "6 / 7 groups", that matches: 6 groups at first, 7 with `multi_window_counts`. To be confirmed by the note's author. |
-| **"C"** | No ensemble or deep-model setting is called `C`. The only `C` in the code is the inverse regularisation strength of the logistic-regression template baseline (`configs/config.py`, `"logreg": {"C": 1.0}`); `data_loading/vocab.py` also writes C for the number of classes. The behaviour the note describes (runs of one configuration that differ, and averaging that steadies them) matches the **random seed**. The measured spread is **0.002–0.006 nats** per single run, not 0.0x. To be confirmed by the note's author. |
-| **5-, 7- and 12-model ensembles** | Not in the repo: no log row, result file, prediction file or branch has them. The repo's blends have 3 members (row 45) and 4 members (the final blend, rows 187–188). A holdout-only check with the 7 prediction sets that exist was added (`scripts/ensemble_size.py`, below). |
+| **"667 rows" for LightGBM** | Confirmed by the team: the 667 rows of data used for a LightGBM probe during the EDA. That probe is not in the repo (no file, log row or setting has the value), so the report leaves a marked placeholder for its setup and result. What the repo builds for LightGBM is **one sample per cutoff row** (959,058 training samples on the holdout split), **204 model columns**, **7 feature groups**. |
+| **"C"** | A transcription error for **seed** (confirmed by the team). One configuration trained with different seeds moves by **0.0005–0.0026 nats** (standard deviation over 4 seeds of the tuned networks) and up to 0.006 between two runs (section 7): as large as the gaps between the three tuned architectures (seed means within 0.0025). |
+| **5, 7 and 12 versions** | Ensembles of seed versions (confirmed by the team). The repo has the **12-member blend**: the tuned Transformer, GRU and LSTM with learned positions, 4 seeds each (Percy, rows 196–215). It is the final model (section 7). Ensembles of 5 or 7 versions are not in the repo (no log row, result file or prediction file), and the notes' "7 was kept" does not match it: the holdout picks the 12-member blend. |
 | **Position-encoding change** | Commit `32fbcba` (Percy, 7 Dec): option `"position": "learned"` replaces RoPE in the Transformer and is added to the GRU and LSTM. A trained vector per *rows back from the cutoff row* is added to every row's input encoding. Details in section 6. |
 
 ## 1. EDA: what the data is and how far back it matters
@@ -205,8 +205,9 @@ show why: the vectors let a network tell a 20-row-old event from a 40-row-old
 one, and the Transformer's attention then shows sharp edges at 20 and 22–37
 rows back, where the EDA's information curve bends and flattens.
 
-With learned positions and the tuned settings the three final members score
-1.4071 (Transformer), 1.4081 (GRU) and 1.4060 (LSTM) on holdout.
+With learned positions and the tuned settings the three networks score, as
+the mean of 4 seeds on one GPU, 1.4059 (Transformer), 1.4084 (GRU) and 1.4060
+(LSTM) on holdout (README, *Seed spread of the picked settings*).
 
 ## 7. Ensemble
 
@@ -220,47 +221,73 @@ random seed moves by:
 | Transformer, learned, tuned | 1.4021 / 1.4082 | 0.0061 |
 | GRU, window 32 | 1.4296 / 1.4301 / 1.4280 | 0.0021 |
 | LSTM, window 32 | 1.4313 / 1.4333 / 1.4312 | 0.0021 |
+| Transformer, learned, tuned (4 seeds, GPU) | 1.4021 / 1.4082 / 1.4065 / 1.4067 | 0.0061 |
+| GRU, learned, tuned (4 seeds, GPU) | 1.4076 / 1.4086 / 1.4083 / 1.4089 | 0.0013 |
+| LSTM, learned, tuned (4 seeds, GPU) | 1.4057 / 1.4063 / 1.4054 / 1.4066 | 0.0012 |
 
-So differences under about 0.004 between two single runs are noise, and an
-average of several networks is both better and steadier than any one of them.
+The last three rows are the members of the final blend (rows 150, 152, 162,
+163, 168, 171, 196–201). Differences under about 0.004 between two single runs
+are noise, and the seed moves a single run as much as the choice between the
+three tuned architectures does (seed means within 0.0025). That is why the
+final model averages several seed versions of each architecture.
 
-**Final blend.** The final ensemble mixes the four final members with weights
-fitted on holdout predictions (cross-fitted for its holdout score) and was
-scored on the test set once:
+**Final blend: 12 members.** The final model blends 12 networks: the tuned
+Transformer, GRU and LSTM with learned positions, each trained with 4 seeds
+(2210, 1, 2, 3) on one GPU. Weights were fitted on holdout predictions (EM;
+Transformer seeds 0.56 in total, LSTM 0.30, GRU 0.14) and saved before any test
+prediction existed; every member was then refit on all training sequences and
+the blend scored on the test set once (rows 202–215,
+`results/blend_final_*.json`):
+
+| | holdout | test |
+|---|---|---|
+| best single member (Transformer, seed 2210) | 1.4021 | — |
+| mean of the 12 members | 1.4067 | 1.4334 |
+| equal-weight average of the 12 | 1.3925 | — |
+| **blend, fitted weights** | **1.3917** (cross-fitted) | **1.4196** |
+
+The blend is 0.0138 below the members' mean loss on test (paired 95% CI
+0.0108–0.0169), about as much as on holdout (0.0150). Every member scores
+0.018–0.037 worse on test than on holdout; the untuned baselines show a gap of
+the same size (Markov +0.034, logistic regression +0.028), so it comes mostly
+from which prefixes the test set holds, not from selecting on the holdout.
+
+**The four-member blend** (one run each of the tuned Transformer, GRU and LSTM
+plus LightGBM, trained on Apple MPS; `scripts/run_all.sh final`) was built in
+parallel and also scored once on test:
 
 | | holdout | test |
 |---|---|---|
 | best single member (LSTM) | 1.4060 | 1.4238 |
-| **blend** (0.372 TF + 0.234 GRU + 0.372 LSTM + 0.022 LightGBM) | **1.3969** | **1.4154** |
+| blend (0.372 TF + 0.234 GRU + 0.372 LSTM + 0.022 LightGBM) | 1.3969 | 1.4154 |
 
-On test the blend is better than the Transformer (−0.012, paired 95% CI
-−0.023 to −0.002) and the GRU (−0.013); against the LSTM the gain (−0.008) is
-not resolved by 900 prefixes.
+On test it is better than its Transformer (−0.012, paired 95% CI −0.023 to
+−0.002) and GRU (−0.013); against its LSTM the gain (−0.008) is not resolved by
+900 prefixes. The error analysis (section 8 of the outline, README *Four-member
+blend and error analysis*) was run on this blend, whose saved predictions are
+in this repo.
 
-**How many members?** No 5-, 7- or 12-model runs exist in the repo (see the
-ambiguities table). `scripts/ensemble_size.py` checks the question on holdout
-with the 7 prediction sets there are: the four final members plus three
-reference models (GRU with learned positions, RoPE Transformer, plain GRU)
-trained on the same split (`results/final/ensemble_size.md`):
+**How many members?** Two checks, both on holdout:
 
-| members | equal-weight average | cross-fitted weighted blend |
-|---|---|---|
-| best 2 (TF + LSTM) | 1.3981 | — |
-| 4 final members | 1.4015 | **1.3969** |
-| + GRU with learned positions (5) | 1.3999 | 1.3964 |
-| all 7 | 1.4014 | 1.3961 |
+- *More models of different kinds* (`scripts/ensemble_size.py`,
+  `results/final/ensemble_size.md`): with the four members above plus three
+  reference networks (GRU with learned positions, RoPE Transformer, plain GRU),
+  one run each, fitted weights give 1.3969 (4 members), 1.3964 (5) and 1.3961
+  (7). Weaker models add almost nothing; with equal weights they hurt (all 7:
+  1.4014; best subsets have 3–5 members, 1.3969–1.3971).
+- *More seeds of the strong models*: the 12-member blend reaches 1.3917, 0.010
+  below the best of its members and 0.005 below the four-member blend.
 
-With equal weights more members stop helping once weaker models come in; the
-best subsets have 3–5 members (1.3969–1.3971). With fitted weights, going from
-4 to 7 members gains 0.0008, a fifth of the seed spread of one run. The spread
-between subsets shows why averaging steadies the result: two members chosen
-differently differ by up to 0.041, four by 0.016, six by 0.005.
-
-**Choice: the 4-member blend.** A larger blend is not clearly better on
-holdout, and it could not be scored on test without refitting the three
-reference models on all training data and looking at the test set a second
-time. If 5-, 7- and 12-model runs from the notes exist outside the repo, they
-should be logged with their member lists before they are reported.
+So members help when they are as strong as the best one and differ only by
+seed; weaker models do not. **Choice: the 12-member blend**, because it is
+better on holdout, the rule every other choice in the project followed. The
+two test scores (1.4196 and 1.4154) differ by 0.004, a tenth of the test
+score's standard error (0.044), so the test set does not contradict this
+choice and could not settle it. One caveat: the two blends' members ran on
+different hardware (GPU and MPS), and the same configuration and seed differs
+by 0.0003–0.005 between the two (LSTM 1.4057 / 1.4060, GRU 1.4076 / 1.4081,
+Transformer 1.4021 / 1.4071), so part of the 0.005 holdout gap may come from
+the hardware rather than the number of members.
 
 ## Presentation outline
 
@@ -271,6 +298,6 @@ should be logged with their member lists before they are reported.
 5. **LightGBM baseline**: 1.4808 → 1.4665 (tuning + multi-window shares); test 1.4738; 0.06 behind the networks.
 6. **GRU / LSTM**: raw rows; window sweep best at 32–36; tuning −0.011 / −0.010 on CV, holding on unseen folds.
 7. **Transformer**: context length flat from 48 rows; learned rows-back vectors: −0.009 for the Transformer (instead of RoPE), −0.031 for the GRU; attention-edge figure.
-8. **Ensemble**: seed spread 0.002–0.006; 4-member blend 1.3969 holdout, **1.4154 test**; ensemble-size check; why 4.
-9. **Error analysis and limits**: rare classes 23% of cutoffs / 45% of loss; change points; long gaps.
+8. **Ensemble**: seed spread as large as the gaps between architectures; 12-member blend (3 architectures × 4 seeds) 1.3917 holdout, **1.4196 test**; the four-member blend (1.3969 / 1.4154) as a parallel check; why more seeds help but weaker models do not.
+9. **Error analysis and limits** (four-member blend): rare classes 23% of cutoffs / 45% of loss; change points; long gaps.
 10. **Generation** (required section; see README and `results/summary.md`).

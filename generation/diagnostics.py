@@ -151,3 +151,93 @@ def summarize(
     out["duplicate_rate"] = duplicate_rate(generated)
     out[f"nn_{nn_ngram}gram_jaccard"] = nearest_neighbour_jaccard(flat, reference, nn_ngram)
     return out
+
+
+# --- longer-range structure (scripts/generation_structure.py) ----------------
+
+
+def lag_pair_jsd(real: np.ndarray, generated: np.ndarray, lag: int) -> float:
+    """JSD between the distributions of (event at t, event at t + lag) pairs.
+
+    Lag 1 is the bigram JSD; larger lags ask whether the generator keeps the
+    real co-occurrence of events several steps apart, which an order-1 chain
+    cannot do beyond what its transitions imply.
+    """
+    real, generated = np.asarray(real), np.asarray(generated)
+    if lag < 1 or lag >= real.shape[1] or lag >= generated.shape[1]:
+        raise ValueError(f"lag must be in [1, horizon), got {lag}")
+
+    def pairs(x: np.ndarray) -> Counter:
+        return Counter(zip(x[:, :-lag].ravel().tolist(), x[:, lag:].ravel().tolist()))
+
+    a, b = pairs(real), pairs(generated)
+    keys = sorted(set(a) | set(b))
+    return jensen_shannon(np.array([a[k] for k in keys]), np.array([b[k] for k in keys]))
+
+
+def run_lengths(seqs: np.ndarray) -> np.ndarray:
+    """Lengths of maximal runs of one repeated event, pooled over sequences.
+
+    Runs cut by the end of a sequence are counted as they are (both the real and
+    the generated continuations have the same horizon, so the cut is the same).
+    """
+    out: List[int] = []
+    for s in np.asarray(seqs):
+        change = np.flatnonzero(np.diff(s) != 0)
+        bounds = np.concatenate([[-1], change, [len(s) - 1]])
+        out.extend(np.diff(bounds).tolist())
+    return np.asarray(out, dtype=int)
+
+
+def run_length_jsd(real: np.ndarray, generated: np.ndarray, max_len: int = 10) -> float:
+    """JSD between run-length distributions (lengths above max_len pooled)."""
+    def hist(x: np.ndarray) -> np.ndarray:
+        return np.bincount(np.minimum(run_lengths(x), max_len), minlength=max_len + 1)[1:]
+
+    return jensen_shannon(hist(real), hist(generated))
+
+
+def prefix_affinity_gain(
+    prefixes: np.ndarray, continuations: np.ndarray, n_classes: int, window: int = 64, n_blocks: int = 3
+) -> Dict[str, float]:
+    """How much more a continuation resembles its own prefix than other prefixes.
+
+    Affinity is 1 − total-variation distance between the event shares of a
+    prefix's last `window` rows and of one block of a continuation. The gain is
+    the affinity to the continuation's own prefix minus its mean affinity to
+    every other prefix. Subtracting the same continuation's affinity to other
+    prefixes cancels properties of the generator as a whole (how bursty or how
+    typical its samples are), so the gain measures conditioning only: 0 means
+    the block has forgotten which system it continues. Real continuations of
+    the same prefixes give the target; a generator that forgets its prefix
+    falls below it in later blocks. Returns the mean gain per block and, under
+    "<key>_se", its standard error over prefixes.
+
+    prefixes: (n, L); continuations: (n, H) or (n, S, H), row i belongs to prefix i.
+    """
+    prefixes = np.asarray(prefixes)
+    cont = np.asarray(continuations)
+    if cont.ndim == 2:
+        cont = cont[:, None, :]
+    n = prefixes.shape[0]
+    if cont.shape[0] != n or n < 2:
+        raise ValueError("one prefix per continuation row (and at least 2) is required")
+
+    def shares(x: np.ndarray) -> np.ndarray:  # (..., T) -> (..., C)
+        counts = np.stack([(x == c).sum(axis=-1) for c in range(n_classes)], axis=-1)
+        return counts / np.maximum(counts.sum(axis=-1, keepdims=True), 1)
+
+    p = shares(prefixes[:, -window:])  # (n, C)
+    edges = np.linspace(0, cont.shape[-1], n_blocks + 1).astype(int)
+    out: Dict[str, float] = {}
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        q = shares(cont[..., lo:hi])  # (n, S, C)
+        # affinity[i, s, j]: block of continuation (i, s) against prefix j
+        aff = 1.0 - 0.5 * np.abs(q[:, :, None, :] - p[None, None, :, :]).sum(axis=-1)
+        own = aff[np.arange(n), :, np.arange(n)]  # (n, S)
+        others = (aff.sum(axis=-1) - own) / (n - 1)
+        gain = (own - others).mean(axis=1)  # per prefix
+        key = f"affinity_gain_steps_{lo + 1}_{hi}"
+        out[key] = float(gain.mean())
+        out[key + "_se"] = float(gain.std(ddof=1) / np.sqrt(n))
+    return out
