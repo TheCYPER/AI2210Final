@@ -195,7 +195,8 @@ below, and a four-member blend of single runs built in parallel (holdout
 from Apple MPS. The two are not bit-identical: fold 1 of the CV is the holdout split, and the same
 Transformer configuration scores 1.4209 there against 1.4244 on MPS (GRU: 1.4442
 against 1.4451). Compare runs from the same machine only, and read differences
-below about 0.004 between two single runs as noise. Pooled over the five folds
+below about 0.006 between two single runs as noise (the seed spread of the tuned
+Transformer; 0.004 with default settings). Pooled over the five folds
 the Transformer beats the GRU by 0.0199 (paired 95% CI 0.0190–0.0209, bootstrap
 over sequences) and the LSTM beats the GRU by 0.0013 (0.0006–0.0020).
 
