@@ -12,7 +12,7 @@ is better. "Holdout" is the grouped 80/20 split (5,200 / 1,300 sequences,
 |---|---|
 | **ED** | The exploratory data analysis: `data_exploration/` (`python main.py --mode eda`, writes `outputs/eda/eda_summary.json`, `eda_detail.json` and 8 figures). |
 | **"text length … ~32 weeks"** | History length in **rows** (events), not text or weeks. The EDA measures how much the event *k* rows back tells about the next event; it drops by two thirds between 24 and 32 rows (below). |
-| **"667 rows" for LightGBM** | Confirmed by the team: the 667 rows of data used for a LightGBM probe during the EDA. That probe is not in the repo (no file, log row or setting has the value), so the report leaves a marked placeholder for its setup and result. What the repo builds for LightGBM is **one sample per cutoff row** (959,058 training samples on the holdout split), **204 model columns**, **7 feature groups**. |
+| **"667 rows" for LightGBM** | Confirmed by the team: the 667 rows of data used for a LightGBM probe during the EDA. Nobody on the team has its setup or result and it is not in the repo (no file, log row or setting has the value), so the report does not mention it. What the repo builds for LightGBM is **one sample per cutoff row** (959,058 training samples on the holdout split), **204 model columns**, **7 feature groups**. |
 | **"C"** | A transcription error for **seed** (confirmed by the team). One configuration trained with different seeds moves by **0.0005–0.0026 nats** (standard deviation over 4 seeds of the tuned networks) and up to 0.006 between two runs (section 7): as large as the gaps between the three tuned architectures (seed means within 0.0025). |
 | **5, 7 and 12 versions** | Ensembles of seed versions (confirmed by the team). The repo has the **12-member blend**: the tuned Transformer, GRU and LSTM with learned positions, 4 seeds each (Percy, rows 196–215). It is the final model (section 7). Ensembles of 5 or 7 versions are not in the repo (no log row, result file or prediction file), and the notes' "7 was kept" does not match it: the holdout picks the 12-member blend. |
 | **Position-encoding change** | Commit `32fbcba` (Percy, 7 Dec): option `"position": "learned"` replaces RoPE in the Transformer and is added to the GRU and LSTM. A trained vector per *rows back from the cutoff row* is added to every row's input encoding. Details in section 6. |
@@ -263,9 +263,10 @@ parallel and also scored once on test:
 
 On test it is better than its Transformer (−0.012, paired 95% CI −0.023 to
 −0.002) and GRU (−0.013); against its LSTM the gain (−0.008) is not resolved by
-900 prefixes. The error analysis (section 8 of the outline, README *Four-member
-blend and error analysis*) was run on this blend, whose saved predictions are
-in this repo.
+900 prefixes. The README's error analysis (*Four-member blend and error
+analysis*) was run on this blend. The report's error analysis uses the final
+12-member blend (`results/final12/`, `scripts/run_all.sh final12`) and finds
+the same structure.
 
 **How many members?** Two checks, both on holdout:
 
@@ -299,5 +300,5 @@ the hardware rather than the number of members.
 6. **GRU / LSTM**: raw rows; window sweep best at 32–36; tuning −0.011 / −0.010 on CV, holding on unseen folds.
 7. **Transformer**: context length flat from 48 rows; learned rows-back vectors: −0.009 for the Transformer (instead of RoPE), −0.031 for the GRU; attention-edge figure.
 8. **Ensemble**: seed spread as large as the gaps between architectures; 12-member blend (3 architectures × 4 seeds) 1.3917 holdout, **1.4196 test**; the four-member blend (1.3969 / 1.4154) as a parallel check; why more seeds help but weaker models do not.
-9. **Error analysis and limits** (four-member blend): rare classes 23% of cutoffs / 45% of loss; change points; long gaps.
+9. **Error analysis and limits** (final 12-member blend, `results/final12/`): rare classes 23% of cutoffs / 44% of loss; change points; long gaps.
 10. **Generation** (required section; see README and `results/summary.md`).
