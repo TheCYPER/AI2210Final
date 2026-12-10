@@ -73,14 +73,16 @@ configuration was fixed; the test labels were never used for training or for
 any choice.
 
 \textbf{Noise level.} Two runs of the same network with different random seeds
-differ by up to 0.006 nats on holdout (Section~\ref{sec:opt}), and a test score
+differ by up to 0.004 nats on holdout with default settings and by up to 0.006
+for the tuned Transformer (Section~\ref{sec:opt}), and a test score
 on 900 prefixes has a standard error of about 0.04. We therefore rank models
 on holdout or CV, report paired bootstrap intervals (resampling sequences) for
-differences, and treat differences below about 0.004 between single runs as
-noise. Networks were trained on Apple MPS and on one CUDA GPU; the same
+differences, and treat differences below about 0.006 between single runs as
+noise. Networks were trained on Apple MPS and on one CUDA GPU, and the same
 configuration differs by up to 0.005 between the two (default Transformer:
-1.4244 on MPS, 1.4209 on the GPU), so every comparison uses runs from one
-machine. All runs are logged in \texttt{experiments.md}; superscripts
+1.4244 on MPS, 1.4209 on the GPU). We therefore compare two models only when
+both ran on the same machine; where a table combines machines, its caption
+says so. All runs are logged in \texttt{experiments.md}; superscripts
 like \row{32} cite its rows.
 
 % ==========================================================================
@@ -181,7 +183,7 @@ Each row is encoded as an event embedding (32 dimensions), one embedding per
 categorical column (8 each), the standardised sensors with a missing-value
 flag per sensor (missing values set to 0), and $\log(1+\Delta t)$ of the time
 gap; a linear layer maps this to the model width. Input-group ablations on the
-Transformer (holdout reference 1.4244) show that the sensors are worth 0.015
+Transformer (Apple MPS; holdout reference 1.4244) show that the sensors are worth 0.015
 (1.4395)\row{32} and the time gap 0.014 (1.4385)\row{33}, while the categorical
 columns are worth nothing (1.4247)\row{34}, as the EDA predicted; with the event
 type alone the loss is 1.4566 (+0.032)\row{37}. On the GPU (reference 1.4209),
@@ -276,7 +278,10 @@ four-member blend (one run each + LightGBM) & saved predictions & 1.3969 & --- &
 \caption{Log loss of every approach. $^\ast$Mean of 4 seeds on a CUDA GPU: the
 members of the final blend\row{150, 152, 162, 163, 168, 171, 196--215}. The four-member blend uses single
 runs on Apple MPS (Transformer 1.4071 / 1.4275, GRU 1.4081 / 1.4288, LSTM
-1.4060 / 1.4238). Blend holdout scores are cross-fitted. The brief's reference
+1.4060 / 1.4238). The default GRU, LSTM and Transformer rows combine machines:
+holdout and test on Apple MPS, 5-fold CV on the CUDA GPU (where the default
+Transformer scores 1.4209 on the holdout split), so compare these rows within
+a column only. Blend holdout scores are cross-fitted. The brief's reference
 test scores are 2.64, 1.81 and 1.75 for the first three rows.}
 \label{tab:models}
 \end{table}
@@ -393,8 +398,8 @@ randomly chosen cutoff and measured the loss as a function of $k$. Every
 network gains 0.09--0.13 between 24 and 48 rows of its own history and at most
 0.001 beyond 48 rows, matching the EDA's horizon. Gradient$\times$input
 attribution puts 70--74\% on the last 16 rows in every model. With only 24
-rows of its own history the GRU with position vectors is no better than
-without them (1.549 vs 1.540); they help from 32 rows ($-0.018$) and 48 rows
+rows of its own history the GRU with position vectors is slightly worse
+than without them (1.549 vs 1.540); they help from 32 rows ($-0.018$) and 48 rows
 ($-0.029$) on. The vectors
 therefore do not make the network look further back; they make it better at
 telling a 20-row-old event from a 40-row-old one. In the Transformer this is
@@ -556,7 +561,7 @@ The Transformer at $T{=}1.0$ stays within about one subset-SD of the floor at
 every lag (lag 1: 0.0122 vs.\ 0.0119; lag 8: 0.0143 vs.\ 0.0124; lag 16:
 0.0235 vs.\ 0.0228), and its run lengths match real data (0.0009 vs.\ 0.0011).
 The GRU drifts slightly above the floor as the lag grows (lag 8: 0.0178). The
-Markov chain shows the failure the rubric warns about: it matches the
+Markov chain shows the failure mode the project brief describes: it matches the
 marginals and the lag-1 pairs (0.0125), but its pair JSD doubles at lag 2
 (0.025) and is about four times the floor at lags 4 and 8 (0.047--0.049):
 realistic counts and transitions, unrealistic ordering beyond one step.
@@ -573,7 +578,8 @@ are smaller than the difference between two real samples, not that none
 exist; the affinity gains in later blocks have standard errors close to their
 size. The networks see 64 rows, so after 30 generated steps almost half their
 input is their own output, which is where the affinity gain weakens. Time gaps
-and sensor values are not generated.
+and sensor values are not generated, and the event-only generators use default
+settings rather than the tuned ones.
 
 % ==========================================================================
 \section{Conclusions and limitations}
@@ -598,7 +604,7 @@ error, and no model we tried predicts them much better than their base rate.
 
 \emph{Reproducibility.} \texttt{scripts/run\_all.sh} runs every stage from the
 provided CSV files, including the final 12-member blend (stage
-\texttt{final12}); \texttt{README.md} lists the commands, and every number in
+\texttt{final12}, about 10 hours on one A100 GPU); \texttt{README.md} lists the commands, and every number in
 this report traces to a row of \texttt{experiments.md} or a file in
 \texttt{results/} (EDA: \texttt{results/eda/}).
 
