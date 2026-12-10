@@ -1,0 +1,94 @@
+{
+  "train_rows": 1203963,
+  "train_sequences": 6500,
+  "test_sequences": 900,
+  "train_length": {
+    "count": 6500.0,
+    "mean": 185.23,
+    "std": 38.1,
+    "min": 120.0,
+    "25%": 152.0,
+    "50%": 185.0,
+    "75%": 219.0,
+    "max": 250.0
+  },
+  "test_prefix_length": {
+    "count": 900.0,
+    "mean": 154.25,
+    "std": 37.57,
+    "min": 90.0,
+    "25%": 120.0,
+    "50%": 155.0,
+    "75%": 188.0,
+    "max": 220.0
+  },
+  "event_share_train": {
+    "RECOVERY": 0.2651,
+    "MAINTENANCE_CHECK": 0.137,
+    "TEMP_WARNING": 0.1251,
+    "VIBRATION_WARNING": 0.1082,
+    "COOLING_FAULT": 0.1018,
+    "COOLING_ACTIVATED": 0.0553,
+    "COMPONENT_REPLACED": 0.0503,
+    "EMERGENCY_STOP": 0.0423,
+    "LOAD_INCREASE": 0.0367,
+    "LOAD_DECREASE": 0.0231,
+    "SENSOR_RESET": 0.0179,
+    "PRESSURE_WARNING": 0.0145,
+    "ROUTINE_CHECK": 0.013,
+    "CONTROL_ALERT": 0.0096
+  },
+  "next_event_share_test": {
+    "RECOVERY": 0.3144,
+    "MAINTENANCE_CHECK": 0.1367,
+    "VIBRATION_WARNING": 0.1133,
+    "TEMP_WARNING": 0.1011,
+    "COOLING_FAULT": 0.1,
+    "COMPONENT_REPLACED": 0.0556,
+    "COOLING_ACTIVATED": 0.04,
+    "EMERGENCY_STOP": 0.0378,
+    "LOAD_INCREASE": 0.0322,
+    "LOAD_DECREASE": 0.02,
+    "ROUTINE_CHECK": 0.0156,
+    "PRESSURE_WARNING": 0.0133,
+    "SENSOR_RESET": 0.0133,
+    "CONTROL_ALERT": 0.0067
+  },
+  "missing_fraction": {
+    "load_reading": 0.0156,
+    "temperature_reading": 0.0154,
+    "temp_probe_b": 0.0156,
+    "vibration_reading": 0.0156,
+    "vibration_probe_b": 0.0157,
+    "pressure_reading": 0.0154,
+    "power_draw": 0.0155,
+    "coolant_flow": 0.0156,
+    "control_signal": 0.0155,
+    "efficiency_estimate": 0.0126,
+    "acoustic_level": 0.0127,
+    "telemetry_ch_1": 0.0124,
+    "telemetry_ch_3": 0.0126,
+    "telemetry_ch_4": 0.0126,
+    "telemetry_ch_2": 0.0126
+  },
+  "constant_within_sequence": {
+    "subsystem": 0.0,
+    "shift_code": 0.0,
+    "operator_group": 0.0,
+    "device_family": 1.0,
+    "firmware_channel": 1.0
+  },
+  "columns_determined_by_event": [
+    "subsystem"
+  ],
+  "gap": {
+    "count": 1197463.0,
+    "mean": 1.1819,
+    "std": 0.8999,
+    "min": 0.05,
+    "25%": 0.5471,
+    "50%": 0.9559,
+    "75%": 1.5623,
+    "max": 7.5
+  }
+}

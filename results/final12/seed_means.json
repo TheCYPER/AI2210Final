@@ -1,0 +1,78 @@
+{
+ "note": "Holdout split, seed-averaged per-sample loss of each network kind; paired bootstrap over sequences (2000 draws, seed 2210). Reporting only: nothing is fitted or chosen here.",
+ "n_samples": 118157,
+ "n_sequences": 1300,
+ "kinds": {
+  "transformer": {
+   "members": [
+    "tf_pos_tuned",
+    "tf_pos_tuned_s1",
+    "tf_pt_s2",
+    "tf_pt_s3"
+   ],
+   "seed_scores": {
+    "tf_pos_tuned": 1.4021383352437098,
+    "tf_pos_tuned_s1": 1.4081501900009414,
+    "tf_pt_s2": 1.4065383677718108,
+    "tf_pt_s3": 1.4067118251681558
+   },
+   "mean_of_seed_scores": 1.4058846795461544,
+   "std_of_seed_scores": 0.002599943039732898
+  },
+  "gru": {
+   "members": [
+    "gru_pos_best",
+    "gru_pos_best_s1",
+    "gru_pb_s2",
+    "gru_pb_s3"
+   ],
+   "seed_scores": {
+    "gru_pos_best": 1.4075816018249339,
+    "gru_pos_best_s1": 1.4086202296087127,
+    "gru_pb_s2": 1.4082790832457521,
+    "gru_pb_s3": 1.4089356545167868
+   },
+   "mean_of_seed_scores": 1.4083541422990464,
+   "std_of_seed_scores": 0.00058063515835973
+  },
+  "lstm": {
+   "members": [
+    "lstm_pos_tuned",
+    "lstm_pos_tuned_s1",
+    "lstm_pt_s2",
+    "lstm_pt_s3"
+   ],
+   "seed_scores": {
+    "lstm_pos_tuned": 1.4057033275446666,
+    "lstm_pos_tuned_s1": 1.4062738131799681,
+    "lstm_pt_s2": 1.4054325756082566,
+    "lstm_pt_s3": 1.4065609586564616
+   },
+   "mean_of_seed_scores": 1.4059926687473383,
+   "std_of_seed_scores": 0.0005162099924190851
+  }
+ },
+ "differences": {
+  "transformer_minus_gru": {
+   "mean": -0.0024694627528918244,
+   "ci95": [
+    -0.003476299415407602,
+    -0.001413636373539641
+   ]
+  },
+  "transformer_minus_lstm": {
+   "mean": -0.00010798920118370241,
+   "ci95": [
+    -0.0011162329708692277,
+    0.0009246983364328573
+   ]
+  },
+  "gru_minus_lstm": {
+   "mean": 0.002361473551708122,
+   "ci95": [
+    0.0015639958592587573,
+    0.0031741184057730246
+   ]
+  }
+ }
+}

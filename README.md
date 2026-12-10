@@ -47,12 +47,14 @@ Everything reported in the write-up is run by one script; each run is logged to
 (`results/summary.md` is the combined table):
 
 ```bash
-scripts/run_all.sh                       # all stages: baselines lgbm deep generate summary
+scripts/run_all.sh                       # all stages: eda baselines lgbm deep generate summary
 scripts/run_all.sh lgbm summary          # or pick stages
 scripts/run_all.sh deep_cv summary      # optional: 5-fold CV of Transformer, GRU and LSTM (~7 h on MPS)
-scripts/run_all.sh final                 # tuned final models (holdout + test) and their blend (~7 h on MPS)
+scripts/run_all.sh final12               # THE FINAL MODEL: 12-member blend (holdout + test), its error analysis (~10 h on one A100)
+scripts/run_all.sh final                 # four-member blend of single runs (holdout + test) (~7 h on MPS)
 scripts/run_all.sh why_models why        # reference models and probes of what history the models use
-python scripts/final_analysis.py         # error analysis, calibration and test intervals of the final blend
+python scripts/final_analysis.py         # error analysis, calibration and test intervals of a blend (--members, --out)
+python scripts/seed_mean_compare.py      # holdout: seed-averaged Transformer vs GRU vs LSTM (needs final12)
 python scripts/ensemble_size.py          # holdout: blends of 2-7 saved members (needs final + why_models)
 python scripts/generation_structure.py   # longer-range diagnostics of the saved rollouts (needs generate)
 ```
@@ -245,11 +247,16 @@ on another machine) was built in parallel and also scored once on the test set:
 than test noise, so the choice follows the holdout, as for every other choice
 in this project: the 12-member blend is the final model.
 
-To reproduce it, take each member's tag and settings (seed included) from
-`member_configs` in `results/blend_final_weights.json`, run
-`--mode train` and `--mode evaluate` with `--params` and `--tag` for each, then
-`--mode blend --models <the 12 tags>` and `--mode blend_test`. The members were
-trained on an A100 GPU; CUDA and MPS runs are not bit-identical.
+To reproduce it, run `scripts/run_all.sh final12`. It reads each member's tag
+and exact settings (seed included) from `member_configs` in
+`results/blend_final_weights.json` (`scripts/final12_members.py`;
+`tests/test_final12_members.py` checks that they rebuild the saved
+configurations), runs `--mode train` and `--mode evaluate` for each member,
+then `--mode blend`, `--mode blend_test`, the error analysis of the 12-member
+blend (`results/final12/`) and the seed-averaged comparison of the three
+networks (`results/final12/seed_means.json`). The members were trained on an
+A100 GPU; CUDA and MPS runs are not bit-identical. The three-member blend of
+the seed-2210 runs alone scores 1.3941 (row 216).
 
 ### Hyperparameter search (deep models)
 
@@ -265,7 +272,8 @@ the defaults (rows 157, 158 and 176 of `experiments.md`):
 | transformer | 1.4280 ± 0.0040 | 1.4169 ± 0.0028 | −0.0110 (−0.0118 to −0.0103) | −0.0118 |
 
 The gain on the four folds the search never saw is as large as on the fold it
-selected on, so it is not an artefact of keeping the best of 30 trials.
+selected on, so it is not an artefact of keeping the best of the search's trials
+(30 for the GRU and LSTM, 20 for the Transformer, of which 8 were pruned).
 
 | model | picked settings (default in brackets) |
 |-------|---------------------------------------|
@@ -340,7 +348,11 @@ learning rate, is −0.0021 for 44 epochs instead of 30.
 ### Four-member blend and error analysis
 
 This blend uses one run per model family. The final model is the 12-member
-blend above; the error analysis below was run on this four-member blend.
+blend above; the error analysis below was run on this four-member blend. The
+same analysis of the 12-member blend (`results/final12/final_analysis.md`,
+used in the report) gives the same picture: the nine rarest classes are 23% of
+the cutoffs and 44% of the loss, the loss is 1.59 right after a change point
+and 0.82 inside runs of 5–10, and temperature scaling gains 0.00003.
 
 `scripts/run_all.sh final` refits the best configuration of each model family
 once on the holdout split (for the blend weights) and once on all training
