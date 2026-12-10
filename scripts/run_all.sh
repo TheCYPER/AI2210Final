@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Reproduce every experiment reported in the write-up.
 #
-#   scripts/run_all.sh [stage ...]     stages: baselines lgbm deep deep_cv generate blend final why_models why summary
-#                                      (default: all except deep_cv and blend)
+#   scripts/run_all.sh [stage ...]     stages: eda baselines lgbm deep deep_cv generate blend final final12
+#                                      why_models why summary
+#                                      (default: eda baselines lgbm deep generate summary)
+#   final12 rebuilds the final model of the report (12-member blend, GPU, ~10 h on one A100).
 #
 # Every main.py run is appended to experiments.md (scripts/log_experiment.py)
 # and its metrics JSON is copied to results/<tag>.json, so runs of the same
@@ -47,6 +49,12 @@ run() {
 
 copy_analysis() {  # copy_analysis <outputs/analysis subdir> <tag>
   if [[ -d "outputs/analysis/$1" ]]; then rm -rf "results/analysis/$2"; cp -R "outputs/analysis/$1" "results/analysis/$2"; fi
+}
+
+stage_eda() {  # ~1 min; training rows and test prefixes only, never the test labels
+  python main.py --mode eda
+  mkdir -p results/eda
+  cp outputs/eda/eda_summary.json outputs/eda/eda_detail.json results/eda/
 }
 
 stage_baselines() {
@@ -214,6 +222,35 @@ stage_final_blend() {  # needs stage_final_lgbm and stage_final_deep
 stage_final() { stage_final_lgbm; stage_final_deep; stage_final_blend; }
 
 # ---------------------------------------------------------------------------
+# The final model of the report: a 12-member blend of the tuned Transformer,
+# GRU and LSTM with learned position vectors, four seeds each (2210, 1, 2, 3).
+# Members and their exact settings come from results/blend_final_weights.json
+# (scripts/final12_members.py; tests/test_final12_members.py checks that they
+# rebuild the saved configurations). Each member is trained on the holdout
+# split, then refitted on all training sequences for its test predictions; the
+# blend weights are fitted on holdout predictions only and applied once to the
+# test predictions. About 10 h on one A100 (24 runs), longer on MPS; CUDA and
+# MPS runs are not bit-identical, so expect small differences in the scores.
+stage_final12() {
+  local lines tags=() tag model features params members
+  lines="$(python scripts/final12_members.py)"
+  while IFS=$'\t' read -r tag model features params <&3; do
+    final_member "$tag" "$model" "final 12-member blend member $tag" --features "$features" --params "$params"
+    tags+=("$tag")
+  done 3<<< "$lines"
+  members="$(join "${tags[@]}")"
+  run blend_final_holdout "Final blend: 4 seeds of each tuned kind average out the seed noise" \
+    "blend of 12 members, weights fitted on holdout predictions (cross-fitted score)" \
+    -- --mode blend --models "$members"
+  copy_analysis holdout_blend blend_final_holdout
+  run blend_final_test "Final blend scored once on test with the weights fixed on the holdout" \
+    "blend of 12 members, test" -- --mode blend_test
+  copy_analysis test_blend blend_final_test
+  python scripts/final_analysis.py --members "$members" --out results/final12 --figures results/final12/figures
+  python scripts/seed_mean_compare.py
+}
+
+# ---------------------------------------------------------------------------
 # Why the models behave as they do (scripts/why_analysis.py, analysis/why.py).
 # Three reference models are refitted on the holdout split so their weights are
 # kept (outputs/models/holdout_<tag>.joblib); the probes then read the saved
@@ -248,10 +285,10 @@ stage_generate() {
 
 stage_summary() { python scripts/summarize_results.py; }
 
-if [[ $# -eq 0 ]]; then set -- baselines lgbm deep generate summary; fi
+if [[ $# -eq 0 ]]; then set -- eda baselines lgbm deep generate summary; fi
 for stage in "$@"; do
   case "$stage" in
-    baselines|lgbm|deep|deep_cv|generate|blend|final|final_lgbm|final_deep|final_blend|why_models|why|summary) "stage_$stage" ;;
-    *) echo "unknown stage '$stage' (baselines lgbm deep deep_cv generate blend final final_lgbm final_deep final_blend why_models why summary)" >&2; exit 2 ;;
+    eda|baselines|lgbm|deep|deep_cv|generate|blend|final|final_lgbm|final_deep|final_blend|final12|why_models|why|summary) "stage_$stage" ;;
+    *) echo "unknown stage '$stage' (eda baselines lgbm deep deep_cv generate blend final final_lgbm final_deep final_blend final12 why_models why summary)" >&2; exit 2 ;;
   esac
 done

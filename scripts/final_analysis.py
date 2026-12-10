@@ -3,6 +3,7 @@
 
     python scripts/final_analysis.py                       # members of scripts/run_all.sh stage_final
     python scripts/final_analysis.py --members tf_final,gru_final
+    python scripts/final_analysis.py --members <12 tags> --out results/final12 --figures results/final12/figures
 
 Needs the members' holdout and test prediction files and the blend's test file
 (scripts/run_all.sh final). Writes results/final/final_analysis.{json,md} and
@@ -44,15 +45,22 @@ def md_table(frame: pd.DataFrame, digits: int = 4) -> str:
     return "\n".join([head, sep, *rows])
 
 
-def main() -> int:
+def parse_args(argv=None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--members", default=DEFAULT_MEMBERS)
-    args = parser.parse_args()
+    parser.add_argument("--out", type=Path, default=OUT, help="folder for final_analysis.{json,md}")
+    parser.add_argument("--figures", type=Path, default=FIG, help="folder for the final_*.png figures")
+    return parser.parse_args(argv)
+
+
+def main() -> int:
+    args = parse_args()
     names = [m.strip() for m in args.members.split(",") if m.strip()]
+    out, fig_dir = args.out, args.figures
     cfg = Config()
     cols = cfg.columns
-    OUT.mkdir(parents=True, exist_ok=True)
-    FIG.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
+    fig_dir.mkdir(parents=True, exist_ok=True)
 
     # ------------------------------------------------------------- holdout
     members = [load_holdout_predictions(predictions_path(cfg, "holdout", n), n) for n in names]
@@ -108,7 +116,7 @@ def main() -> int:
         },
         "test": {"n_prefixes": int(len(y_test)), "scores": scores, "by_true_event": json.loads(test_class.to_json(orient="index"))},
     }
-    (OUT / "final_analysis.json").write_text(json.dumps(report, indent=1, default=float))
+    (out / "final_analysis.json").write_text(json.dumps(report, indent=1, default=float))
 
     # ------------------------------------------------------------- markdown
     lines = ["# Final models: error analysis", "",
@@ -140,7 +148,7 @@ def main() -> int:
                        ("gap", "time gap to the previous row (quintiles)")]:
         lines += [f"## Holdout mean NLL by {title}", "", md_table(slices[key]), ""]
     lines += ["## Test mean NLL by true next event (900 prefixes: read with care)", "", md_table(test_class), ""]
-    (OUT / "final_analysis.md").write_text("\n".join(lines))
+    (out / "final_analysis.md").write_text("\n".join(lines))
 
     # ------------------------------------------------------------- figures
     import matplotlib
@@ -159,7 +167,7 @@ def main() -> int:
     ax.set_title("Where the log loss comes from: true next event")
     ax.legend(fontsize=7, ncol=3)
     fig.tight_layout()
-    fig.savefig(FIG / "final_nll_by_class.png", dpi=160)
+    fig.savefig(fig_dir / "final_nll_by_class.png", dpi=160)
     plt.close(fig)
 
     norm = confusion / confusion.sum(axis=1, keepdims=True).clip(min=1)
@@ -177,7 +185,7 @@ def main() -> int:
     ax.set_title("Blend confusion matrix, holdout (row-normalised)")
     fig.colorbar(im, fraction=0.046)
     fig.tight_layout()
-    fig.savefig(FIG / "final_confusion_blend.png", dpi=160)
+    fig.savefig(fig_dir / "final_confusion_blend.png", dpi=160)
     plt.close(fig)
 
     fig, ax = plt.subplots(figsize=(4.8, 4.5))
@@ -201,7 +209,7 @@ def main() -> int:
     ax.set_title("Reliability (holdout)")
     ax.legend(fontsize=8)
     fig.tight_layout()
-    fig.savefig(FIG / "final_reliability.png", dpi=160)
+    fig.savefig(fig_dir / "final_reliability.png", dpi=160)
     plt.close(fig)
 
     fig, axes = plt.subplots(1, 3, figsize=(14, 4))
@@ -218,9 +226,9 @@ def main() -> int:
         ax.grid(alpha=0.3)
     axes[0].legend(fontsize=8)
     fig.tight_layout()
-    fig.savefig(FIG / "final_nll_slices.png", dpi=160)
+    fig.savefig(fig_dir / "final_nll_slices.png", dpi=160)
     plt.close(fig)
-    print(f"wrote {OUT / 'final_analysis.md'} and figures in {FIG}")
+    print(f"wrote {out / 'final_analysis.md'} and figures in {fig_dir}")
     return 0
 
 
