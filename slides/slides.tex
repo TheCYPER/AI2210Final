@@ -1,0 +1,257 @@
+% Team presentation. Build: cd slides && latexmk -pdf slides.tex
+% Figures: python scripts/slide_figures.py (reads results/ only).
+% Every number here is in report/report.tex, experiments.md or results/.
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage[default]{sourcesanspro}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+
+\definecolor{ink}{HTML}{14213D}
+\definecolor{accent}{HTML}{B9531A}
+\definecolor{muted}{HTML}{5D6578}
+\definecolor{rowhl}{HTML}{F6E3D3}
+
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{frametitle}{fg=ink}
+\setbeamercolor{title}{fg=ink}
+\setbeamercolor{structure}{fg=accent}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}{\textendash}
+\setbeamersize{text margin left=10mm,text margin right=10mm}
+
+% Presenter of each slide, shown small in the footer.
+\newcommand{\who}{}
+\newcommand{\presenter}[1]{\renewcommand{\who}{#1}}
+\setbeamertemplate{footline}{%
+  \hbox to \paperwidth{\hspace{10mm}{\color{muted}\scriptsize\who}\hfill
+  {\color{muted}\scriptsize\insertframenumber\,/\,\inserttotalframenumber}\hspace{10mm}}\vspace{4mm}}
+
+\newcommand{\remark}[1]{\par\vspace{3mm}{\raggedright\small\color{muted}#1\par}}
+\newcommand{\hl}{\rowcolor{rowhl}}
+\usepackage{colortbl}
+\renewcommand{\arraystretch}{1.15}
+
+\title{EventFlow: predicting the next event in a system's log}
+\author{\texorpdfstring{Team Laoganma\\[1mm]\small Che (Percy) Liu \quad Yintong Wang \quad Yonghan Yang}{Che (Percy) Liu, Yintong Wang, Yonghan Yang}}
+\date{AI2210 \quad Team presentation}
+
+\begin{document}
+
+% ---------------------------------------------------------------- Percy
+\presenter{Percy}
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+\begin{frame}{The task}
+  \begin{center}
+  \begin{tikzpicture}[ev/.style={draw=ink,rounded corners=1pt,minimum width=11mm,minimum height=7mm,font=\small},
+                      node distance=1.5mm]
+    \node[ev] (a) {$e_1$};
+    \node[ev,right=of a] (b) {$e_2$};
+    \node[right=of b] (dots) {$\cdots$};
+    \node[ev,right=of dots] (c) {$e_{t-1}$};
+    \node[ev,right=of c,fill=ink!8] (d) {$e_t$};
+    \node[ev,right=6mm of d,draw=accent,text=accent,dashed] (q) {$e_{t+1}$\,?};
+    \draw[->,accent] (d) -- (q);
+    \node[below=1mm of c.south east,font=\footnotesize,color=muted,anchor=north] {cutoff};
+  \end{tikzpicture}
+  \end{center}
+  \vspace{2mm}
+  \begin{itemize}
+    \item Each row is one event: its type, a timestamp, 5 categorical columns, a severity level and 16 sensor readings.
+    \item Given the rows up to the cutoff, output a probability for each of the 14 event types.
+    \item Score: log loss in nats, lower is better. A uniform guess scores 2.639.
+    \item Data: 6,500 training histories of 120--250 rows; 900 test prefixes of 90--220 rows.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{How we chose models}
+  \begin{itemize}
+    \item 80/20 holdout split by whole history (5,200 / 1,300), cut at test-like lengths: 118,157 validation cutoffs.
+    \item Grouped 5-fold cross-validation when two options were close.
+    \item Vocabularies and sensor scaling fitted on the training part only.
+    \item A model's test score was computed once, after its settings were fixed. Test labels were never used to choose anything.
+    \item Changing the random seed moves a holdout score by up to 0.006, so we treat smaller differences as ties.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{How far back does the history matter?}
+  \centering
+  \vspace{1mm}\includegraphics[width=0.94\linewidth]{figures/information_by_lag.pdf}
+  \remark{Information that the event $k$ rows back carries about the next event, given the current event, minus a shuffled baseline. It is close to zero beyond 32 rows. Five of the input columns carry no measurable information.}
+\end{frame}
+
+% ---------------------------------------------------------------- Yintong
+\presenter{Yintong}
+\begin{frame}{LightGBM: which features matter}
+  Holdout loss of LightGBM (1.4808 with all six groups) when one feature group is removed:
+  \vspace{3mm}
+  \begin{center}
+  \begin{tabular}{l l r}
+    \toprule
+    feature group & what it describes & removing it \\
+    \midrule
+    \hl window counts & share of each event type in the last 20 rows & +0.0303 \\
+    \hl time since & time since each event type last occurred & +0.0247 \\
+    time gaps & last 3 gaps between events, mean gap & +0.0059 \\
+    lags & types of the previous 3 events & +0.0029 \\
+    sensor rolling & 20-row sensor means & +0.0016 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \remark{Every feature at row $t$ uses only rows up to $t$; a unit test checks this.}
+\end{frame}
+
+\begin{frame}{Six models on the same samples}
+  \begin{center}
+  \begin{tabular}{l l r r}
+    \toprule
+    model & input & holdout & test \\
+    \midrule
+    uniform & nothing & 2.6391 & 2.6391 \\
+    Markov chain, order 1 & current event & 1.7728 & 1.8071 \\
+    logistic regression & current row & 1.7247 & 1.7526 \\
+    LightGBM, tuned & hand-made history features & 1.4776 & 1.4809 \\
+    GRU & last 64 rows & 1.4451 & 1.4644 \\
+    LSTM & last 64 rows & 1.4455 & -- \\
+    \hl Transformer (RoPE) & last 64 rows & 1.4244 & 1.4358 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \remark{Networks with default settings. The brief's reference baselines score 1.75--1.81 on test. The default LSTM was not scored on test.}
+\end{frame}
+
+% ---------------------------------------------------------------- Percy
+\presenter{Percy}
+\begin{frame}{Improving the networks}
+  \textbf{Position vectors.} One trained vector per ``rows back from the cutoff'', added to each input row (holdout):
+  \vspace{2mm}
+  \begin{center}
+  \begin{tabular}{l r r r}
+    \toprule
+    network & before & with rows-back vectors & change \\
+    \midrule
+    GRU (no position) & 1.4442 & 1.4131 & $-0.031$ \\
+    LSTM (no position) & 1.4436 & 1.4107 & $-0.033$ \\
+    Transformer (RoPE) & 1.4209 & 1.4123 & $-0.009$ \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vspace{2mm}
+  \textbf{Tuning.} Optuna on one fold, checked by 5-fold CV: about $-0.010$ for each network
+  (GRU $1.4479\to1.4366$, LSTM $1.4466\to1.4370$, Transformer $1.4280\to1.4169$).
+  \remark{After both changes the three networks are within seed noise of each other.}
+\end{frame}
+
+% ---------------------------------------------------------------- Yonghan
+\presenter{Yonghan}
+\begin{frame}{Final model: a blend of 12 networks}
+  Transformer, GRU and LSTM, each trained with 4 seeds. Blend weights fitted on holdout predictions only:
+  Transformer 0.56, LSTM 0.30, GRU 0.14.
+  \vspace{3mm}
+  \begin{center}
+  \begin{tabular}{l r r}
+    \toprule
+    & holdout & test \\
+    \midrule
+    \hl 12-network blend (chosen) & 1.3917 & 1.4196 \\
+    3 networks + LightGBM & 1.3969 & 1.4154 \\
+    best single network & 1.4021 & -- \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \remark{Test accuracy 0.572, top-3 accuracy 0.800; 95\% interval for the test loss 1.335--1.506. We chose on holdout. The two blends differ by 0.004 on test, a tenth of its standard error (0.044).}
+\end{frame}
+
+\begin{frame}{What the Transformer attends to}
+  \centering
+  \vspace{1mm}\includegraphics[width=0.94\linewidth]{figures/attention_by_lag.pdf}
+  \remark{With rows-back vectors, first-layer attention drops about four-fold at 20 rows back, the same window as LightGBM's best feature. Replacing rows older than 48 with rows from another cutoff changes the loss by at most 0.001.}
+\end{frame}
+
+\begin{frame}{Where the errors are}
+  \centering
+  \vspace{1mm}\includegraphics[width=0.94\linewidth]{figures/loss_by_run_length.pdf}
+  \remark{Loss is highest right after the event type changes. The 9 rarest next events are 23\% of the cutoffs and 44\% of the loss.}
+\end{frame}
+
+% ---------------------------------------------------------------- Yintong
+\presenter{Yintong}
+\begin{frame}{Generation: one rollout}
+  Event-only Transformer, sampling at temperature 1.0. Last events of the held-out prefix:
+  \\ \emph{\dots, cooling activated, maintenance check, vibration warning, cooling activated}
+  \vspace{1mm}
+  \begin{center}
+  \small
+  \begin{tabular}{c l l l}
+    \toprule
+    step & real continuation & sample A & sample B \\
+    \midrule
+    1 & vibration warning & vibration warning & vibration warning \\
+    2 & temperature warning & temperature warning & emergency stop \\
+    3 & cooling fault & maintenance check & vibration warning \\
+    4 & cooling activated & temperature warning & vibration warning \\
+    5 & maintenance check & temperature warning & emergency stop \\
+    6 & temperature warning & temperature warning & maintenance check \\
+    7 & maintenance check & temperature warning & vibration warning \\
+    8 & cooling activated & cooling activated & vibration warning \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \remark{200 held-out prefixes of 150 rows, 10 samples of 30 events each.}
+\end{frame}
+
+\begin{frame}{Generation: compared with real continuations}
+  \begin{center}
+  \begin{tabular}{l r r r}
+    \toprule
+    generator & event-mix JSD & 3-gram JSD & distinct 3-grams \\
+    \midrule
+    real vs.\ real (floor) & 0.0019 & 0.0936 & 0.183 \\
+    \hl Transformer, $T=1.0$ & 0.0013 & 0.0934 & 0.188 \\
+    Transformer, $T=0.8$ & 0.0076 & 0.1061 & 0.131 \\
+    Transformer, top-$k=5$ & 0.0210 & 0.1176 & 0.096 \\
+    Markov chain, order 1 & 0.0023 & 0.1256 & 0.200 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \remark{JSD in bits, lower is better; the floor compares real continuations of different held-out histories. Samples are no closer to training windows than real data are (4-gram similarity 0.206 vs.\ 0.207).}
+\end{frame}
+
+% ---------------------------------------------------------------- Yonghan
+\presenter{Yonghan}
+\begin{frame}{Generation: order beyond three steps}
+  \centering
+  \vspace{1mm}\includegraphics[width=0.94\linewidth]{figures/pair_jsd_by_lag.pdf}
+  \remark{Distribution of pairs of events $k$ steps apart. The Markov chain matches the next step but is about four times the floor at 4 and 8 steps; the Transformer stays close to the floor up to 16.}
+\end{frame}
+
+% ---------------------------------------------------------------- Percy
+\presenter{Percy \quad (questions: all)}
+\begin{frame}{Conclusions and limitations}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Findings}
+      \begin{itemize}
+        \item The next event depends mostly on the last 32 rows.
+        \item Telling the network how far back each row is gave the largest single gain, $-0.03$.
+        \item The 12-network blend scores 1.4196 on test; the reference baselines score 1.75--1.81.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Limitations}
+      \begin{itemize}
+        \item 900 test prefixes give a standard error of about 0.04, too coarse to rank close models.
+        \item The same holdout split was used to tune members and to fit blend weights.
+        \item Rare events right after a change stay near their base rate. Generation covers event types only.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\end{document}
