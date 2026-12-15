@@ -75,8 +75,9 @@ another cutoff, the loss barely changes.
 
 ## 10. Errors are highest just after the event changes (Yonghan)
 
-Loss is highest right after the event type changes, and lowest inside a run of
-the same event. The other weak point is rare events: the nine rarest are under
+Loss is highest right after the event type changes, and that is also the most
+common case: 60% of cutoffs. Inside a run of the same event the model is much
+more confident. The other weak point is rare events: the nine rarest are under
 a quarter of the cases but 44% of the loss.
 
 ## 11. Generation: two sampled continuations (Yintong)
