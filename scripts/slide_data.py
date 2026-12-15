@@ -38,6 +38,13 @@ def build() -> dict:
     structure = load("results/generation/structure.json")
     lags = structure["settings"]["lags"]
 
+    # Generated vs real continuations, and the real-vs-real floor, per generator.
+    diag = {}
+    for tag in ("gen_tf_t10", "gen_tf_t08", "gen_tf_topk5", "gen_markov"):
+        d = load(f"results/generation/{tag}/diagnostics.json")
+        pick = lambda m: {k: round(m[k], 5) for k in ("marginal_jsd", "3gram_jsd", "distinct_3")}  # noqa: E731
+        diag[tag] = {"generated": pick(d["generated_vs_real"]), "floor": pick(d["real_vs_real_floor"])}
+
     def pair_jsd(d: dict) -> list[float]:
         return rounded([d[f"lag{k}_pair_jsd"] for k in lags])
 
@@ -49,6 +56,7 @@ def build() -> dict:
         "pairJsd": {"lags": lags, "floor": pair_jsd(structure["real_vs_real_floor"]),
                     "transformer": pair_jsd(structure["generators"]["gen_tf_t10"]),
                     "markov": pair_jsd(structure["generators"]["gen_markov"])},
+        "generation": diag,
     }
 
 
