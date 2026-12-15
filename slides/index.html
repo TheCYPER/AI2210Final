@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EventFlow team presentation</title>
+<!--
+  Open this file in a browser. Keys: right/left or space to move, N for speaker
+  notes, F for full screen. Print (Cmd/Ctrl+P, landscape, no margins) gives one
+  slide per page. Chart numbers come from data.js (python scripts/slide_data.py).
+-->
+<style>
+@font-face{font-family:"Source Sans";src:url(fonts/SourceSansPro-Regular.otf);font-weight:400}
+@font-face{font-family:"Source Sans";src:url(fonts/SourceSansPro-It.otf);font-weight:400;font-style:italic}
+@font-face{font-family:"Source Sans";src:url(fonts/SourceSansPro-Semibold.otf);font-weight:600}
+
+:root{--ink:#161616;--soft:#5a5a5a;--faint:#9b9b9b;--line:#e3e3e3;--chip:#f1f1f1;--accent:#ff4a1c;--tint:#ffe6dd}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#2b2b2b;overflow:hidden}
+body{font-family:"Source Sans","Helvetica Neue",Arial,sans-serif;color:var(--ink)}
+
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0}
+section{position:absolute;inset:0;background:#fff;padding:104px 144px 0;display:none;flex-direction:column}
+section.on{display:flex}
+
+h1{font-size:96px;font-weight:600;line-height:1.04;margin:0;letter-spacing:-.01em;max-width:1500px}
+h2{font-size:68px;font-weight:600;line-height:1.08;margin:0 0 56px;letter-spacing:-.005em}
+p{margin:0}
+.lead{font-size:40px;line-height:1.35;max-width:1560px}
+.note{font-size:30px;line-height:1.4;color:var(--soft);max-width:1600px;margin-top:36px}
+.who,.num{position:absolute;bottom:52px;font-size:26px;color:var(--faint)}
+.who{left:144px}.num{right:144px}
+aside{display:none}
+
+/* label / text rows */
+dl{display:grid;grid-template-columns:260px 1fr;gap:34px 48px;margin:0;font-size:40px;line-height:1.3}
+dt{font-weight:600}dd{margin:0}
+
+/* event chips */
+.chips{display:flex;gap:14px;align-items:center;flex-wrap:nowrap}
+.chips span{background:var(--chip);border-radius:12px;padding:16px 22px;font-size:30px;white-space:nowrap}
+.chips .q{background:var(--accent);color:#fff;font-weight:600;padding:16px 30px}
+.chips .cut{width:4px;align-self:stretch;background:var(--ink);border-radius:2px;margin:0 6px}
+
+/* tables */
+table{border-collapse:collapse;font-size:38px;line-height:1.2}
+th{font-weight:600;text-align:left;color:var(--soft);font-size:30px;padding:0 40px 18px 0;border-bottom:2px solid var(--ink)}
+td{padding:18px 40px 18px 0;border-bottom:1px solid var(--line)}
+td.r,th.r{text-align:right}
+tr.hl td{background:var(--tint)}
+tr.hl td:first-child{box-shadow:-24px 0 0 var(--tint)}
+td.m{color:var(--faint)}
+
+/* horizontal bars */
+.bars{display:grid;grid-template-columns:600px 1fr 150px;gap:26px 32px;align-items:center;font-size:36px}
+.bars .bar{height:44px;background:var(--accent);border-radius:0 6px 6px 0}
+.bars .bar.dim{background:#c9c9c9}
+.bars .v{text-align:right;font-variant-numeric:tabular-nums}
+
+/* charts */
+svg.chart{width:1632px;height:600px;overflow:visible;font-family:inherit}
+svg text{font-size:28px;fill:var(--soft)}
+svg .lab{font-size:30px;fill:var(--ink)}
+svg .grid{stroke:var(--line);stroke-width:2}
+svg .axis{stroke:var(--faint);stroke-width:2}
+
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:96px}
+.cols h3{font-size:40px;font-weight:600;margin:0 0 24px}
+ul{margin:0;padding:0;list-style:none;font-size:38px;line-height:1.35}
+li{padding:0 0 28px 36px;position:relative}
+li::before{content:"";position:absolute;left:0;top:.55em;width:14px;height:14px;border-radius:50%;background:var(--accent)}
+
+/* speaker notes */
+#notes{position:fixed;left:0;right:0;bottom:0;background:#111;color:#f2f2f2;font:22px/1.45 "Source Sans",Arial,sans-serif;padding:18px 28px;display:none;z-index:2}
+body.shownotes #notes{display:block}
+
+@media print{
+  @page{size:1920px 1080px;margin:0}
+  html,body{height:auto;overflow:visible;background:#fff}
+  #stage{position:static;transform:none!important;width:auto;height:auto}
+  section{display:flex!important;position:relative;width:1920px;height:1080px;break-after:page;page-break-after:always}
+  #notes{display:none!important}
+}
+</style>
+<script src="data.js"></script>
+</head>
+<body>
+<div id="stage">
+
+<!-- 1 -->
+<section data-who="Percy">
+  <p class="lead" style="color:var(--soft)">AI2210 team project</p>
+  <h1 style="margin-top:28px">Predicting the next event in a machine’s event log</h1>
+  <p class="lead" style="margin-top:48px">Team Laoganma: Che (Percy) Liu, Yintong Wang, Yonghan Yang</p>
+  <div style="flex:1"></div>
+  <div class="chips" style="margin-bottom:150px">
+    <span>temperature warning</span><span>cooling activated</span><span>maintenance check</span><span>vibration warning</span><span>cooling activated</span><span class="q">next?</span>
+  </div>
+  <aside>We are Team Laoganma. Our project predicts which event a machine logs next, given its history of events.</aside>
+</section>
+
+<!-- 2 -->
+<section data-who="Percy">
+  <h2>The task</h2>
+  <div class="chips" style="margin-bottom:72px">
+    <span>…</span><span>maintenance check</span><span>vibration warning</span><span>cooling activated</span><i class="cut"></i><span class="q">?</span>
+  </div>
+  <dl>
+    <dt>Input</dt><dd>The events up to a cutoff. Each has a type, a timestamp, 5 categorical columns, a severity level and 16 sensor readings.</dd>
+    <dt>Output</dt><dd>A probability for each of the 14 event types.</dd>
+    <dt>Score</dt><dd>Log loss in nats, lower is better. A uniform guess scores 2.639.</dd>
+    <dt>Data</dt><dd>6,500 training histories of 120–250 events; 900 test prefixes of 90–220 events.</dd>
+  </dl>
+  <aside>Each row in a history is one event, with its type, a timestamp, categorical columns and 16 sensor readings. We cut a history at some row and predict the type of the next event as 14 probabilities. The score is log loss, so the probabilities need to be calibrated, not just the top guess right. A uniform guess scores 2.64.</aside>
+</section>
+
+<!-- 3 -->
+<section data-who="Percy">
+  <h2>How we chose models</h2>
+  <dl>
+    <dt>Split</dt><dd>80/20 by whole history: 5,200 for training, 1,300 for validation, cut at test-like lengths (118,157 cutoffs).</dd>
+    <dt>Close calls</dt><dd>Grouped 5-fold cross-validation.</dd>
+    <dt>Test set</dt><dd>Scored once per model, after its settings were fixed. Never used to choose anything.</dd>
+    <dt>Noise</dt><dd>Changing the random seed moves a score by up to 0.006, so smaller gaps count as ties.</dd>
+  </dl>
+  <aside>We split by whole histories, so no machine is in both training and validation. Every choice was made on that holdout or on cross-validation. Test was scored once per model, after its settings were fixed. Seeds alone move a score by up to 0.006, so we treat smaller gaps as ties.</aside>
+</section>
+
+<!-- 4 -->
+<section data-who="Percy">
+  <h2>History beyond about 32 rows adds almost nothing</h2>
+  <svg class="chart" id="c-lag"></svg>
+  <p class="note">Information that the event k rows back carries about the next event, given the current one (nats, shuffled baseline subtracted).</p>
+  <aside>This curve shows how much the event k rows back tells us about the next one. It drops quickly and is near zero by 32 rows. That shaped the features, the window length and the position encoding that follow.</aside>
+</section>
+
+<!-- 5 -->
+<section data-who="Yintong">
+  <h2>LightGBM relies on recent history</h2>
+  <p class="lead" style="margin-bottom:48px">Increase in holdout loss when one feature group is removed:</p>
+  <div class="bars" id="c-feat"></div>
+  <p class="note">LightGBM with all six groups: 1.4808. Every feature uses only rows up to the cutoff.</p>
+  <aside>For LightGBM we built features from each prefix, using only past rows. Taking out one group at a time, the two that matter most are the mix of event types in the last 20 rows and the time since each type last happened. Both describe recent history.</aside>
+</section>
+
+<!-- 6 -->
+<section data-who="Yintong">
+  <h2>Networks reading raw rows beat hand-made features</h2>
+  <table>
+    <tr><th style="width:620px">model</th><th style="width:560px">input</th><th class="r">holdout</th><th class="r">test</th></tr>
+    <tr><td>Markov chain</td><td>current event</td><td class="r">1.7728</td><td class="r">1.8071</td></tr>
+    <tr><td>Logistic regression</td><td>current row</td><td class="r">1.7247</td><td class="r">1.7526</td></tr>
+    <tr><td>LightGBM, tuned</td><td>history features</td><td class="r">1.4776</td><td class="r">1.4809</td></tr>
+    <tr><td>GRU</td><td>last 64 rows</td><td class="r">1.4451</td><td class="r">1.4644</td></tr>
+    <tr><td>LSTM</td><td>last 64 rows</td><td class="r">1.4455</td><td class="r m">not run</td></tr>
+    <tr class="hl"><td>Transformer</td><td>last 64 rows</td><td class="r">1.4244</td><td class="r">1.4358</td></tr>
+  </table>
+  <p class="note">Networks with default settings. The brief’s reference baselines score 1.75–1.81 on test.</p>
+  <aside>All six models see the same samples. Moving from the current row to features of the history is the biggest step, from about 1.72 to 1.48. Networks reading the last 64 raw rows do better than tuned LightGBM, and the Transformer is the best of them with default settings.</aside>
+</section>
+
+<!-- 7 -->
+<section data-who="Percy">
+  <h2>The largest gain: tell each row how far back it is</h2>
+  <p class="lead" style="margin-bottom:48px">One trained vector per “rows back from the cutoff”, added to each input row. Holdout loss:</p>
+  <table>
+    <tr><th style="width:640px">network</th><th class="r" style="width:300px">before</th><th class="r" style="width:300px">after</th><th class="r">change</th></tr>
+    <tr class="hl"><td>GRU</td><td class="r">1.4442</td><td class="r">1.4131</td><td class="r">−0.031</td></tr>
+    <tr class="hl"><td>LSTM</td><td class="r">1.4436</td><td class="r">1.4107</td><td class="r">−0.033</td></tr>
+    <tr><td>Transformer (had RoPE)</td><td class="r">1.4209</td><td class="r">1.4123</td><td class="r">−0.009</td></tr>
+  </table>
+  <p class="note">For comparison, hyperparameter tuning (Optuna, checked by 5-fold CV) gained about 0.010 per network.</p>
+  <aside>The largest improvement came from a small change: a trained vector for how many rows back each event is, added to its input. It cut the GRU and LSTM loss by about 0.03, three times what hyperparameter tuning gave. After both changes, the three networks are within seed noise of each other.</aside>
+</section>
+
+<!-- 8 -->
+<section data-who="Yonghan">
+  <h2>Final model: 12 networks blended</h2>
+  <p class="lead" style="margin-bottom:48px">Transformer, GRU and LSTM, 4 seeds each. Weights fitted on holdout predictions: Transformer 0.56, LSTM 0.30, GRU 0.14.</p>
+  <table>
+    <tr><th style="width:900px"></th><th class="r" style="width:300px">holdout</th><th class="r" style="width:300px">test</th></tr>
+    <tr class="hl"><td>12-network blend (chosen)</td><td class="r">1.3917</td><td class="r">1.4196</td></tr>
+    <tr><td>3 networks + LightGBM</td><td class="r">1.3969</td><td class="r">1.4154</td></tr>
+    <tr><td>Best single network (Transformer)</td><td class="r">1.4021</td><td class="r">1.4282</td></tr>
+  </table>
+  <p class="note">Test accuracy 0.572, top-3 accuracy 0.800. We chose on holdout; the two blends differ by 0.004 on test, a tenth of its standard error.</p>
+  <aside>The final model averages 12 networks: the three architectures, four seeds each. The weights come from holdout predictions only. The blend is better than any single network on holdout, and scores 1.4196 on test. We chose it over a smaller blend on holdout; on test the two differ by much less than the test set's standard error.</aside>
+</section>
+
+<!-- 9 -->
+<section data-who="Yonghan">
+  <h2>With position vectors, attention drops 20 rows back</h2>
+  <svg class="chart" id="c-att"></svg>
+  <p class="note">Transformer, first layer, attention of the cutoff row averaged over heads. Rows older than 48 can be swapped for another cutoff’s rows with at most 0.001 change in loss.</p>
+  <aside>This explains why the position vectors help. With them, attention in the first layer drops by about four times at 20 rows back, which is the same window as LightGBM's best feature. When we replace rows older than 48 with rows from another cutoff, the loss barely changes.</aside>
+</section>
+
+<!-- 10 -->
+<section data-who="Yonghan">
+  <h2>Errors are highest just after the event changes</h2>
+  <svg class="chart" id="c-run"></svg>
+  <p class="note">Final blend, holdout. The 9 rarest next events are 23% of cutoffs but 44% of the loss.</p>
+  <aside>Loss is highest right after the event type changes, and lowest inside a run of the same event. The other weak point is rare events: the nine rarest are under a quarter of the cases but 44% of the loss.</aside>
+</section>
+
+<!-- 11 -->
+<section data-who="Yintong">
+  <h2>Generation: two sampled continuations</h2>
+  <p class="lead" style="margin-bottom:32px">Event-only Transformer, temperature 1.0. The held-out prefix ends: maintenance check, vibration warning, cooling activated.</p>
+  <table id="t-roll" style="font-size:32px"></table>
+  <p class="note" style="margin-top:28px">Shaded: same event as the real continuation at that step.</p>
+  <aside>To generate, we sample the next event from the model, feed it back in, and repeat for 30 steps. In this example the samples follow the real pattern, warnings followed by cooling or maintenance, without copying the real continuation. So we evaluate generation over many samples.</aside>
+</section>
+
+<!-- 12 -->
+<section data-who="Yintong">
+  <h2>At temperature 1.0, samples match real data</h2>
+  <table>
+    <tr><th style="width:640px">generator</th><th class="r" style="width:300px">event mix</th><th class="r" style="width:300px">3-grams</th><th class="r">distinct 3-grams</th></tr>
+    <tr><td>Real vs. real (floor)</td><td class="r">0.0019</td><td class="r">0.0936</td><td class="r">0.183</td></tr>
+    <tr class="hl"><td>Transformer, T = 1.0</td><td class="r">0.0013</td><td class="r">0.0934</td><td class="r">0.188</td></tr>
+    <tr><td>Transformer, T = 0.8</td><td class="r">0.0076</td><td class="r">0.1061</td><td class="r">0.131</td></tr>
+    <tr><td>Transformer, top-k = 5</td><td class="r">0.0210</td><td class="r">0.1176</td><td class="r">0.096</td></tr>
+    <tr><td>Markov chain</td><td class="r">0.0023</td><td class="r">0.1256</td><td class="r">0.200</td></tr>
+  </table>
+  <p class="note">Jensen–Shannon divergence in bits, lower is better. 200 held-out prefixes × 10 samples × 30 steps. Samples are no closer to training data than real data are.</p>
+  <aside>Here we compare 2,000 generated continuations with real ones. The first row is the best we can expect: two sets of real data compared with each other. Sampling at temperature 1 matches it. A lower temperature or top-k makes the output repetitive, and the Markov chain gets the event mix right but not the order.</aside>
+</section>
+
+<!-- 13 -->
+<section data-who="Yonghan">
+  <h2>Beyond one step, the Markov chain loses the order</h2>
+  <svg class="chart" id="c-pair"></svg>
+  <p class="note">Jensen–Shannon divergence between real and generated pairs of events k steps apart (bits, lower is better).</p>
+  <aside>Trigrams only cover three steps, so we also compared pairs of events up to 16 steps apart. The Markov chain is fine for the next step but about four times off by step four. The Transformer stays near the real-data floor throughout.</aside>
+</section>
+
+<!-- 14 -->
+<section data-who="Percy · questions to all">
+  <h2>Conclusions and limitations</h2>
+  <div class="cols">
+    <div><h3>What we found</h3><ul>
+      <li>The next event depends mostly on the last 32 rows.</li>
+      <li>Telling the network how far back each row is gave the largest single gain.</li>
+      <li>The 12-network blend scores 1.4196 on test; the reference baselines score 1.75–1.81.</li>
+    </ul></div>
+    <div><h3>Limitations</h3><ul>
+      <li>900 test prefixes give a standard error of about 0.04: too coarse to rank close models.</li>
+      <li>One holdout split was used both to tune and to fit blend weights.</li>
+      <li>Rare events right after a change stay hard. Generation covers event types only.</li>
+    </ul></div>
+  </div>
+  <aside>The next event depends mostly on the last 32 rows, and telling the networks how far back each row is mattered more than which network we used. Our blend scores 1.42 on test, against 1.75 to 1.81 for the reference baselines. The test set is too small to rank close models, one holdout split was used for both tuning and blending, and rare events after a change are still hard. Questions are welcome; each of us will answer on our own part.</aside>
+</section>
+
+</div>
+<div id="notes"></div>
+
+<script>
+{
+const D = window.SLIDE_DATA, NS = "http://www.w3.org/2000/svg";
+const ACC = "#ff4a1c", INK = "#161616", GREY = "#9b9b9b";
+
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// Line chart in a 1632 x 600 box. Axes: {min, max, ticks, log, label, fmt}.
+function lineChart(svg, x, y, series, extra, opts) {
+  const W = 1632, H = 600, L = 150, R = 40, T = 20, B = 100;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const f = (a, v) => a.log ? Math.log(v) : v;
+  const sx = v => L + (f(x, v) - f(x, x.min)) / (f(x, x.max) - f(x, x.min)) * (W - L - R);
+  const sy = v => H - B - (f(y, v) - f(y, y.min)) / (f(y, y.max) - f(y, y.min)) * (H - T - B);
+  for (const t of y.ticks) {
+    el("line", {class: "grid", x1: L, x2: W - R, y1: sy(t), y2: sy(t)}, svg);
+    el("text", {x: L - 18, y: sy(t) + 10, "text-anchor": "end"}, svg, (y.fmt || String)(t));
+  }
+  for (const t of x.ticks) el("text", {x: sx(t), y: H - B + 44, "text-anchor": "middle"}, svg, String(t));
+  el("line", {class: "axis", x1: L, x2: W - R, y1: H - B, y2: H - B}, svg);
+  el("text", {class: "lab", x: L + (W - L - R) / 2, y: H - 8, "text-anchor": "middle"}, svg, x.label);
+  el("text", {class: "lab", x: 0, y: 0, transform: `translate(30 ${T + (H - T - B) / 2}) rotate(-90)`, "text-anchor": "middle"}, svg, y.label);
+  for (const s of series) {
+    const pts = s.xs.map((v, i) => `${sx(v).toFixed(1)},${sy(s.ys[i]).toFixed(1)}`).join(" ");
+    el("polyline", {points: pts, fill: "none", stroke: s.color, "stroke-width": s.width || 5,
+                    "stroke-dasharray": s.dash || "", "stroke-linejoin": "round"}, svg);
+    if (s.dots) s.xs.forEach((v, i) => el("circle", {cx: sx(v), cy: sy(s.ys[i]), r: 8, fill: s.color}, svg));
+    if (s.label) el("text", {class: "lab", x: sx(s.label[0]), y: sy(s.label[1]), fill: s.color,
+                             style: `fill:${s.color}`}, svg, s.name);
+  }
+  if (extra) extra({svg, sx, sy, H, B, T});
+  if (opts && opts.legend) opts.legend.items.forEach((s, i) => {
+    const lx = opts.legend.x, ly = opts.legend.y + i * 46;
+    el("line", {x1: lx, x2: lx + 56, y1: ly - 10, y2: ly - 10, stroke: s.color, "stroke-width": s.width || 5, "stroke-dasharray": s.dash || ""}, svg);
+    el("text", {class: "lab", x: lx + 72, y: ly}, svg, s.name);
+  });
+}
+
+// 4. information by lag
+lineChart(document.getElementById("c-lag"),
+  {min: 0, max: 80, ticks: [1, 16, 32, 48, 64, 80], label: "k, rows back from the cutoff"},
+  {min: 0, max: 0.1, ticks: [0, 0.025, 0.05, 0.075, 0.1], label: "nats"},
+  [{xs: D.lagInfo.lag, ys: D.lagInfo.nats, color: ACC, dots: true}],
+  ({svg, sx, sy, H, B, T}) => {
+    el("line", {x1: sx(32), x2: sx(32), y1: T, y2: H - B, stroke: INK, "stroke-width": 2, "stroke-dasharray": "8 8"}, svg);
+    el("text", {class: "lab", x: sx(32) + 20, y: sy(0.03)}, svg, "32 rows back: 0.006");
+  });
+
+// 9. attention by lag, log scale
+const att = D.attention, lags = att.tf_final.map((_, i) => i);
+lineChart(document.getElementById("c-att"),
+  {min: 0, max: 63, ticks: [0, 10, 20, 30, 40, 50, 60], label: "rows back from the cutoff"},
+  {min: 0.0003, max: 0.2, ticks: [0.001, 0.01, 0.1], log: true, label: "attention weight (log)"},
+  [{xs: lags, ys: att.tf_rope, color: GREY, name: "RoPE (default)"},
+   {xs: lags, ys: att.tf_final, color: ACC, name: "learned rows-back vectors"}],
+  ({svg, sx, H, B, T}) => el("line", {x1: sx(20), x2: sx(20), y1: T, y2: H - B, stroke: INK, "stroke-width": 2, "stroke-dasharray": "8 8"}, svg),
+  {legend: {x: 1040, y: 60, items: [{color: ACC, name: "learned rows-back vectors"}, {color: GREY, name: "RoPE (default)"}]}});
+
+// 10. loss by run length: vertical bars
+{
+  const svg = document.getElementById("c-run"), W = 1632, H = 600, B = 100, T = 40, L = 40;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const names = ["1 (just changed)", "2", "3", "4–5", "6–10", "over 10"], n = names.length, slot = (W - L) / n;
+  const max = 1.8, sy = v => (H - B) - v / max * (H - B - T);
+  D.runLength.loss.forEach((v, i) => {
+    const x = L + i * slot + slot * 0.18, w = slot * 0.64;
+    el("rect", {x, y: sy(v), width: w, height: H - B - sy(v), fill: i === 0 ? ACC : "#c9c9c9", rx: 6}, svg);
+    el("text", {class: "lab", x: x + w / 2, y: sy(v) - 16, "text-anchor": "middle"}, svg, v.toFixed(2));
+    el("text", {x: x + w / 2, y: H - B + 44, "text-anchor": "middle"}, svg, names[i]);
+  });
+  el("line", {class: "axis", x1: L, x2: W, y1: H - B, y2: H - B}, svg);
+  el("text", {class: "lab", x: L + (W - L) / 2, y: H - 8, "text-anchor": "middle"}, svg, "how many rows the current event has repeated");
+}
+
+// 13. pair JSD by lag
+const P = D.pairJsd;
+lineChart(document.getElementById("c-pair"),
+  {min: 1, max: 16, ticks: P.lags, log: true, label: "k, steps apart"},
+  {min: 0, max: 0.055, ticks: [0, 0.01, 0.02, 0.03, 0.04, 0.05], label: "bits"},
+  [{xs: P.lags, ys: P.floor, color: INK, dash: "10 10", width: 4},
+   {xs: P.lags, ys: P.markov, color: GREY, dots: true},
+   {xs: P.lags, ys: P.transformer, color: ACC, dots: true}], null,
+  {legend: {x: 200, y: 50, items: [{color: GREY, name: "Markov chain"}, {color: ACC, name: "Transformer, T = 1.0"},
+                                  {color: INK, dash: "10 10", width: 4, name: "real vs. real (floor)"}]}});
+
+// 5. feature ablation bars
+{
+  const rows = [["event mix in the last 20 rows", 0.0303], ["time since each event type", 0.0247],
+                ["last 3 time gaps", 0.0059], ["previous 3 event types", 0.0029], ["20-row sensor means", 0.0016]];
+  document.getElementById("c-feat").innerHTML = rows.map(([name, v], i) =>
+    `<div>${name}</div><div><div class="bar${i > 1 ? " dim" : ""}" style="width:${(v / 0.0303 * 100).toFixed(1)}%"></div></div><div class="v">+${v.toFixed(4)}</div>`).join("");
+}
+
+// 11. rollout table: shade steps that match the real continuation
+{
+  const real = ["vibration warning", "temperature warning", "cooling fault", "cooling activated", "maintenance check", "temperature warning", "maintenance check", "cooling activated"];
+  const a = ["vibration warning", "temperature warning", "maintenance check", "temperature warning", "temperature warning", "temperature warning", "temperature warning", "cooling activated"];
+  const b = ["vibration warning", "emergency stop", "vibration warning", "vibration warning", "emergency stop", "maintenance check", "vibration warning", "vibration warning"];
+  const cell = (v, i) => `<td${v === real[i] ? ' style="background:var(--tint)"' : ""}>${v}</td>`;
+  document.getElementById("t-roll").innerHTML =
+    `<tr><th style="width:140px">step</th><th style="width:520px">real</th><th style="width:520px">sample A</th><th>sample B</th></tr>` +
+    real.map((v, i) => `<tr><td>${i + 1}</td><td>${v}</td>${cell(a[i], i)}${cell(b[i], i)}</tr>`).join("");
+  for (const td of document.querySelectorAll("#t-roll td")) { td.style.paddingTop = td.style.paddingBottom = "7px"; }
+}
+
+// footers
+const S = [...document.querySelectorAll("section")];
+S.forEach((s, i) => {
+  if (i === 0) return;
+  s.insertAdjacentHTML("beforeend", `<div class="who">${s.dataset.who}</div><div class="num">${i + 1} / ${S.length}</div>`);
+});
+
+// navigation
+let cur = Math.min(Math.max(parseInt(location.hash.slice(1)) || 1, 1), S.length) - 1;
+const notes = document.getElementById("notes"), stage = document.getElementById("stage");
+function show(i) {
+  cur = Math.min(Math.max(i, 0), S.length - 1);
+  S.forEach((s, j) => s.classList.toggle("on", j === cur));
+  notes.textContent = `${cur + 1}. ${S[cur].dataset.who}: ${S[cur].querySelector("aside").textContent}`;
+  history.replaceState(null, "", "#" + (cur + 1));
+}
+function fit() {
+  const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transform = `scale(${k}) translate(-50%, -50%)`;
+}
+addEventListener("resize", fit);
+addEventListener("keydown", e => {
+  if (["ArrowRight", "ArrowDown", "PageDown", " "].includes(e.key)) show(cur + 1);
+  else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) show(cur - 1);
+  else if (e.key === "Home") show(0);
+  else if (e.key === "End") show(S.length - 1);
+  else if (e.key === "n" || e.key === "N") document.body.classList.toggle("shownotes");
+  else if (e.key === "f" || e.key === "F") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  else return;
+  e.preventDefault();
+});
+addEventListener("click", e => show(cur + (e.clientX > innerWidth / 2 ? 1 : -1)));
+fit(); show(cur);
+}
+</script>
+</body>
+</html>
