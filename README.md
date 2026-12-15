@@ -16,6 +16,10 @@ The project story in report order (EDA → columns → tree baseline → GRU/LST
 Transformer → ensemble), with every number traced to a file, is in
 [`docs/narrative.md`](docs/narrative.md).
 
+The presentation is in [`slides/`](slides/): `slides.pdf` (14 slides), its
+LaTeX source and the speaker script `script.md`. Its figures are drawn from
+files in `results/` by `scripts/slide_figures.py`.
+
 ## Setup
 
 ```bash
